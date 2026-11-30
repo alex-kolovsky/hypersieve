@@ -1,0 +1,14 @@
+[package]
+name = "wasm-vm-1"
+version = "0.1.0"
+edition = "2024"
+
+[profile.dev]
+panic = "abort"
+[profile.release]
+panic = "abort"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]

@@ -84,7 +84,7 @@
 
         wasm-vm-1 {
             is_wasm;
-            path = "target/wasm-vm-1/wasm-vm-1.wasm";
+            path = "modules/wasm-vm-1/target/wasm32-unknown-unknown/release/wasm_vm_1.wasm";
             entry-function-name = "entry";
             allowed-to-read-shared-buffers = <1>;
             allowed-to-write-shared-buffers = <2>;
