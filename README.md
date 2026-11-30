@@ -46,6 +46,7 @@ Currently, the hypervisor includes these configuration files:
 In addition, the hypervisor includes several test files:
 
 * `src/arch/riscv64/guests/guest-1.S` & `src/arch/riscv64/guests/guest-2.S` — Contain guest system code written in assembly language.
+* 'modules/wasm-vm-1/src/lib.rs' — Contain Wasm guest code written in WebAssembly.
 * `modules/claim_guest` & `modules/claim_assigned_guest` — Modules that find next guest ID on the guest switch.
 * `src/arch/riscv64/mmio/print_letter_m.rs` — Contains a function for emulating an MMIO pseudo-device.
 

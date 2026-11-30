@@ -1,6 +1,5 @@
 use crate::build_modules::{
-    config_dts_parser::HypervisorConfiguration,
-    guest_constants::generate_allowed_buffer_infos_string,
+    config_dts_parser::HypervisorConfiguration, guest::generate_allowed_buffer_infos_string,
 };
 use std::io::Write;
 

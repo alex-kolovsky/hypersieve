@@ -119,13 +119,13 @@ macro_rules! codegen_out_dir {{
         memory_peripherals,
     );
 
-    build_modules::guest_abi_constants::generate_guest_abi_constants(
+    build_modules::guest::generate_abi_constants::generate_guest_abi_constants(
         &out_dir,
         &hypervisor_configuration,
     );
 
     // Generate hart constants file.
-    build_modules::hart_abi_constants::generate_hart_abi_constants(
+    build_modules::hart::generate_abi_constants::generate_hart_abi_constants(
         &out_dir,
         &hypervisor_configuration.harts,
         hypervisor_configuration.total_hart_capacity,
@@ -144,19 +144,19 @@ macro_rules! codegen_out_dir {{
         let drivers_config = crate::build_modules::drivers::parse();
 
         // Generate guest constants file.
-        build_modules::guest_constants::generate_guest_constants(
+        build_modules::guest::generate_constants::generate_guest_constants(
             &out_dir,
             &mut hypervisor_configuration,
             &target_arch,
             drivers_config,
         );
-        build_modules::wasm_guest_constants::generate_wasm_guest_constants(
+        build_modules::guest::generate_wasm_constants::generate_wasm_guest_constants(
             &out_dir,
             &hypervisor_configuration,
         );
 
         // Generate hart constants file.
-        build_modules::hart_constants::generate_hart_constants(
+        build_modules::hart::generate_constants::generate_hart_constants(
             &out_dir,
             &hypervisor_configuration.harts,
         );
