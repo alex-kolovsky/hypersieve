@@ -25,6 +25,11 @@ pub use hart_functions::HartFunctions;
 pub use trap::page_fault::PageFaultInfo;
 pub use vcpu::Vcpu;
 
+// HYPERSIEVE_EID - custom SBI extension ID for ecalls to invoke hypervisor functions.
+// Derived from ASCII: 'H' (0x48), 'S' (0x53), 'V' (0x56).
+
+pub const HYPERSIEVE_EID: u64 = 0x09485356;
+
 // Export trap handling functions.
 pub use trap::process_exception;
 

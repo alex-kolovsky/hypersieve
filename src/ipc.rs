@@ -44,3 +44,19 @@ pub struct SharedBufferInfo {
     pub global_id: usize,
     pub policy: SharedBufferPolicy,
 }
+
+impl SharedBufferInfo {
+    // Bits 0..=1  - memory policy.
+    // Bits 2..=4  - notify type.
+    // Bits 63..=5 - reserved.
+    pub fn pack_ipc_info(&self) -> u64 {
+        let mut notify_policy_bit = if let SharedBufferPolicy::Read(notify_policy) = self.policy {
+            *notify_policy as u64
+        } else {
+            0
+        };
+        notify_policy_bit <<= 2;
+
+        (self.policy.policy_bit() as u64) | notify_policy_bit
+    }
+}
