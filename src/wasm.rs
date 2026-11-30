@@ -308,65 +308,61 @@ pub struct Modules;
 impl Modules {
     pub fn claim_guest(guest_id: usize) -> u32 {
         let mut module_lock = CLAIM_GUEST_MODULE.lock();
+        let result = run_module::<u32>(
+            &mut module_lock,
+            |instance: Instance, store: &mut Store<u32>, function_name: &str| {
+                let function = instance
+                    .get_typed_func::<u32, u32>(&store, function_name)
+                    .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
-        let mut panic_count = 0;
-        // Subsequent loop iterations restore the module if it will panic.
-        loop {
-            let mut module: WasmModule<u32> = module_lock
-                .take()
-                .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
-            let instance = module.instance;
-            let mut store = &mut module.store;
-
-            let function = instance
-                .get_typed_func::<u32, u32>(&store, module.name)
-                .expect("[CRITICAL][MODULES]: failed to get a typed function");
-
-            let result = function.call(&mut store, guest_id as u32);
-
-            // Return the guest ID if the module did not panic; Otherwise, restore the module.
-            if let Ok(guest_id) = result {
-                *module_lock = Some(module);
-                drop(module_lock);
-                return guest_id;
-            } else if let Err(cause) = result {
-                *module_lock = Some(module.recover(panic_count, cause));
-                panic_count += 1;
-                continue;
-            }
-        }
+                function.call(store, guest_id as u32)
+            },
+        );
+        drop(module_lock);
+        result
     }
 
     pub fn claim_assigned_guest(guest_id: usize, hart_id: usize) -> u32 {
         let mut module_lock = CLAIM_ASSIGNED_GUEST_MODULE.lock();
+        let result = run_module::<u32>(
+            &mut module_lock,
+            |instance: Instance, store: &mut Store<u32>, function_name: &str| {
+                let function = instance
+                    .get_typed_func::<(u32, u32), u32>(&*store, function_name)
+                    .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
-        let mut panic_count = 0;
-        // Subsequent loop iterations restore the module if it will panic.
-        loop {
-            let mut module: WasmModule<u32> = module_lock
-                .take()
-                .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
+                function.call(&mut *store, (guest_id as u32, hart_id as u32))
+            },
+        );
+        drop(module_lock);
+        result
+    }
+}
 
-            let instance = &mut module.instance;
-            let store = &mut module.store;
+fn run_module<T>(
+    module_opt: &mut Option<WasmModule<u32>>,
+    call_function: impl Fn(Instance, &mut Store<u32>, &str) -> Result<T, wasmi::Error>,
+) -> T {
+    let mut panic_count = 0;
+    // Subsequent loop iterations restore the module if it will panic.
+    loop {
+        let mut module: WasmModule<u32> = module_opt
+            .take()
+            .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
+        let instance = module.instance;
+        let store = &mut module.store;
 
-            let function = instance
-                .get_typed_func::<(u32, u32), u32>(&*store, module.name)
-                .expect("[CRITICAL][MODULES]: failed to get a typed function from the ");
+        let output_res = call_function(instance, store, module.name);
 
-            let result = function.call(&mut *store, (guest_id as u32, hart_id as u32));
-
-            // Return the local guest ID if the module did not panic; Otherwise, restore the module.
-            if let Ok(local_guest_id) = result {
-                *module_lock = Some(module);
-                drop(module_lock);
-                return local_guest_id;
-            } else if let Err(cause) = result {
-                *module_lock = Some(module.recover(panic_count, cause));
-                panic_count += 1;
-                continue;
-            }
-       }
+        // Return the guest ID if the module did not panic; Otherwise, restore the module.
+        if let Ok(output) = output_res {
+            *module_opt = Some(module);
+            return output;
+        } else if let Err(cause) = output_res {
+            *module_opt = Some(module.recover(panic_count, cause));
+            panic_count += 1;
+            continue;
+        }
     }
 }
 pub fn run_wasm_guest(guest_id: usize) {
