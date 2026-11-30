@@ -1,14 +1,14 @@
 .section .text
 .global guest_boot
 
+# Load the legacy putchar extension ID
+# into the ecall extension register (a7).
+li a7, 0x01
+
 # If the Hart ID is non-zero, this is a secondary Hart.
 bnez a0, second_hart
 
 first_hart:
-
-    # Load the legacy putchar extension ID
-    # into the ecall extension register (a7).
-    li a7, 0x01
 
     # Configure vector registers to a 32-bit width per register.
     li t0, 1
@@ -43,5 +43,9 @@ second_hart:
     amoswap.w zero, a0, (a1)
     li a1, 0xFFFFFFFFDEADBEEF
     sw a0, 0(a1)
+
+    li t0, 0x9000
+    lb a0, 0(t0)
+    ecall
 
     j second_hart
