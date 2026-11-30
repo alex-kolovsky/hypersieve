@@ -139,7 +139,7 @@ pub const MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST: usize = {max_allowed_shared
 
 pub const SYSTEM_MMIO_WINDOWS: [MmioMemoryRegion; {}] = {:#?};
 
-pub const SHARED_BUFFERS: [SharedBuffer; {}] = {:#?};
+pub static SHARED_BUFFERS: [SharedBuffer; {}] = {:#?};
 
 pub static GUESTS: [Guest; {}] = [
 ",

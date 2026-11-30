@@ -22,6 +22,9 @@ pub static WASM_GUESTS: [crate::guest::WasmGuest; {}] = [
     )
     .expect("[FATAL][BUILD]: failed to perform a write to the file");
 
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .expect("[FATAL][BUILD]: failed to determine the cargo manifest dir from the environment");
+
     for wasm_guest in &hypervisor_configuration.wasm_guests {
         let temp_vec: Vec<u32> = vec![];
         let allowed_to_read_shared_buffers_vec = wasm_guest
@@ -45,8 +48,15 @@ pub static WASM_GUESTS: [crate::guest::WasmGuest; {}] = [
             "
 crate::guest::WasmGuest {{
     shared_buffer_infos: {allowed_buffer_infos},
+    module: spin::Mutex::new(None),
+    info: crate::wasm::WasmModuleInfo {{
+        name: \"{}\",
+        data: include_bytes!(\"{manifest_dir}/{}\"),
+        spare_module_data: None,
+    }},
 }},
-            "
+            ",
+            wasm_guest.entry_function_name, wasm_guest.path,
         )
         .expect("[FATAL][BUILD]: failed to perform a write to the file");
     }

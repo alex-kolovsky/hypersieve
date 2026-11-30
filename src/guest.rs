@@ -6,6 +6,7 @@ use crate::{
     allocator::alloc_pages,
     arch::{GuestPageTableFunctions, GuestPageTableInterface, Vcpu, VcpuInterface},
     ipc::{GuestType, SharedBufferInfo},
+    wasm::{WasmModule, WasmModuleInfo},
 };
 use core::{cell::UnsafeCell, sync::atomic::Ordering};
 
@@ -38,8 +39,11 @@ pub struct Guest {
     pub shared_buffer_infos: [Option<SharedBufferInfo>; MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST],
 }
 
+#[derive(Debug)]
 pub struct WasmGuest {
     pub shared_buffer_infos: [Option<SharedBufferInfo>; MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST],
+    pub module: spin::Mutex<Option<WasmModule<usize>>>,
+    pub info: WasmModuleInfo,
 }
 
 // The Guest struct is thread-safe if we never change Option::None
@@ -152,41 +156,58 @@ pub fn initialize_guests() {
     }
 
     // Allocate and map shared buffers.
-    for buffer in SHARED_BUFFERS {
+    for buffer in &SHARED_BUFFERS {
         // Allocate the buffer.
         let buffer_memory = alloc_pages(buffer.region.size as usize, 4);
 
-        let buffer_size = buffer.region.size;
+        // Fill the buffer structure with a pointer to the allocated memory.
+        buffer.ptr.call_once(|| {
+            core::ptr::NonNull::new(buffer_memory)
+                .expect("[FATAL][INIT]: failed to create NonNull object from the buffer pointer")
+        });
 
+        let buffer_size = buffer.region.size;
         let buffer_page_count = buffer_size >> 12;
 
+        // If the guest is native, map buffer memory to its page table.
         if buffer.reader_guest_type == GuestType::Native {
             let reader_guest = &GUESTS[buffer.reader_guest_id];
 
-            // Map buffer to the reader guest.
             let reader_page_table = reader_guest.page_table.lock();
+
+            // If the buffer takes more than one page, map each one in turn.
             for buffer_page_id in 0..buffer_page_count {
+                // Get the page offset in bytes.
                 let page_offset = buffer_page_id * 4096;
+
+                // Map buffer with read-only access to the reader guest.
                 reader_page_table.map(
                     buffer.region.base_addr + page_offset,
                     buffer_memory as u64 + page_offset,
                     GuestPageTableFunctions::read_flag() as u64,
                 );
             }
+
             drop(reader_page_table);
         }
 
+        // If the guest is native, map buffer memory to its page table.
         if buffer.writer_guest_type == GuestType::Native {
             let writer_guest = &GUESTS[buffer.writer_guest_id];
 
             // Map buffer to the writer guest.
             let writer_page_table = writer_guest.page_table.lock();
+
+            // If the buffer takes more than one page, map each one in turn.
             for buffer_page_id in 0..buffer_page_count {
+                // Get the page offset in bytes.
                 let page_offset = buffer_page_id * 4096;
+
+                // Map buffer to the writer guest.
                 writer_page_table.map(
                     buffer.region.base_addr + page_offset,
                     buffer_memory as u64 + page_offset,
-                    // Allow both read and write because it is impossible to allow only write.
+                    // Allow both read and write because it's impossible to allow only write.
                     GuestPageTableFunctions::write_flag() as u64
                         | GuestPageTableFunctions::read_flag() as u64,
                 );

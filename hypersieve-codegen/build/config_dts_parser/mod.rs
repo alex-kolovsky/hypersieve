@@ -60,7 +60,7 @@ impl core::fmt::Debug for SharedBuffer {
                 &format_args!(
                     "{}",
                     self.writer_guest_id
-                        .expect("[FATAL][CONFIG]: shared buffer cannot be own by only one guest")
+                        .expect("[FATAL][CONFIG]: shared buffer must be owned by two guests only")
                 ),
             )
             .field(
@@ -68,7 +68,7 @@ impl core::fmt::Debug for SharedBuffer {
                 &format_args!(
                     "{}",
                     self.reader_guest_id
-                        .expect("[FATAL][CONFIG]: shared buffer cannot be own by only one guest")
+                        .expect("[FATAL][CONFIG]: shared buffer must be owned by two guests only")
                 ),
             )
             .field(
@@ -87,6 +87,7 @@ impl core::fmt::Debug for SharedBuffer {
                         .expect("[FATAL][BUILD]: writer guest type field is not initialized")
                 ),
             )
+            .field("ptr", &format_args!("spin::Once::new()",))
             .finish()
     }
 }
@@ -304,8 +305,16 @@ pub fn parse_dts(
 
                 guests.push(guest_entry);
             } else {
+                let entry_function_name = guest
+                    .property("entry-function-name")
+                    .expect("[FATAL][CONFIG]: no entry-function field for a wasm guest in DTS")
+                    .as_str()
+                    .expect("[FATAL][CONFIG]: failed to parse entry-function field into string")
+                    .to_string();
+
                 let wasm_guest_entry = WasmGuest {
                     path,
+                    entry_function_name,
                     allowed_to_read_shared_buffers,
 
                     allowed_to_write_shared_buffers,

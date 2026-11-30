@@ -29,9 +29,6 @@ impl GuestPageTableInterface for GuestPageTableFunctions {
     fn write_flag() -> usize {
         PTE_W as usize
     }
-    fn execute_flag() -> usize {
-        PTE_X as usize
-    }
 }
 
 #[repr(transparent)]

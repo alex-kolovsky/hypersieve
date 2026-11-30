@@ -42,6 +42,7 @@ struct Guest {
 #[derive(Debug)]
 struct WasmGuest {
     path: String,
+    entry_function_name: String,
     allowed_to_read_shared_buffers: Option<Vec<u32>>,
     allowed_to_write_shared_buffers: Option<Vec<u32>>,
 }
