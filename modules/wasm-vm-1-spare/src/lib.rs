@@ -1,0 +1,31 @@
+#![no_std]
+
+#[link(wasm_import_module = "env")]
+unsafe extern "C" {
+    safe fn buffer_read(
+        buffer_id: usize,
+        buffer_offset: usize,
+        size: usize,
+        return_value_addr: usize,
+    );
+    safe fn buffer_write(buffer_id: usize, buffer_offset: usize, size: usize, value_addr: usize);
+    safe fn print_byte(byte: usize);
+}
+
+use core::panic::PanicInfo;
+
+#[panic_handler]
+pub fn panic(_info: &PanicInfo) -> ! {
+    core::arch::wasm32::unreachable();
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn entry() {
+    let mut a: u8 = 99;
+    buffer_read(1, 0x1000, 1, (&raw mut a) as usize);
+    print_byte(a as usize);
+
+    // Write 'O' instead of '0' to see when the guest switches to the spare.
+    let b = b'O';
+    buffer_write(0, 0, 1, &raw const b as usize);
+}

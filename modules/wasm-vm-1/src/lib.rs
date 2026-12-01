@@ -21,9 +21,20 @@ pub fn panic(_info: &PanicInfo) -> ! {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn entry() {
+    // Prepare the output storage for the buffer read.
     let mut a: u8 = 99;
+
+    // Read the buffer in this storage.
     buffer_read(1, 0x1000, 1, (&raw mut a) as usize);
+
+    // Print the read letter.
     print_byte(a as usize);
-    let b = b'O';
+
+    // Test buffer write function by writing '0' in the shared buffer with the local ID '0'.
+    // The guest on the other side will print it on the screen.
+    let b = b'0';
     buffer_write(0, 0, 1, &raw const b as usize);
+
+    // Simulate a guest crash to trigger a module switch (to test the recovery logic).
+    panic!();
 }

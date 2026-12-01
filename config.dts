@@ -86,6 +86,7 @@
             is_wasm;
             path = "modules/wasm-vm-1/target/wasm32-unknown-unknown/release/wasm_vm_1.wasm";
             entry-function-name = "entry";
+            spare-guest-path = "modules/wasm-vm-1-spare/target/wasm32-unknown-unknown/release/wasm_vm_1_spare.wasm";
             allowed-to-read-shared-buffers = <1>;
             allowed-to-write-shared-buffers = <2>;
         };
