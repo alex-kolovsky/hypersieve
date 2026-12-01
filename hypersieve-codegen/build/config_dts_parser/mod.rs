@@ -202,10 +202,6 @@ pub fn parse_dts(
                     .expect("[FATAL][CONFIG]: failed to parse path field into string")
             );
 
-            if !target_arch.is_wasm32() && !std::path::Path::exists(std::path::Path::new(&path)) {
-                panic!("[FATAL][CONFIG]: guest file {path} is not found");
-            }
-
             let is_wasm = guest.property("is_wasm").is_some();
 
             let (guest_type, id) = if is_wasm {
@@ -312,11 +308,26 @@ pub fn parse_dts(
                     .expect("[FATAL][CONFIG]: failed to parse entry-function field into string")
                     .to_string();
 
+                // Extract spare guest path if it is set.
+                let spare_guest_path = guest.property("spare-guest-path").map_or(
+                    "None".to_string(),
+                    |x| {
+                        format!("Some(include_bytes!(\"{}{}\"))",
+                            crate::root_dir_from_out_relative!(),
+                            x
+                                .as_str()
+                                .expect(
+                                    "[FATAL][CONFIG]: failed to parse spare-guest-path field into string",
+                            )
+                        )
+                    },
+                );
+
                 let wasm_guest_entry = WasmGuest {
                     path,
+                    spare_guest_path,
                     entry_function_name,
                     allowed_to_read_shared_buffers,
-
                     allowed_to_write_shared_buffers,
                 };
 

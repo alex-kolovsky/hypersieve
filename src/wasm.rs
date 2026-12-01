@@ -132,7 +132,7 @@ where
         spare_module.into_wasm_module(Some(switched_module), module_name)
     }
 
-    fn recover(mut self, panic_count: usize, cause: wasmi::Error) -> Self {
+    fn recover(mut self, panic_count: &mut usize, cause: wasmi::Error) -> Self {
         match panic_count {
             // At the first panic of the module, simply reset its Store.
             0 => {
@@ -172,6 +172,7 @@ where
                         self.name
                     );
 
+                    *panic_count = 0;
                     self.switch_with_spare_module()
                 } else {
                     // Panic on the third fault if module has no spare module configured.
@@ -235,7 +236,7 @@ pub fn init_wasm_guests() {
         *wasm_guest_module_lock = Some(WasmModule::new(
             wasm_guest.info.data,
             wasm_guest_id,
-            None,
+            wasm_guest.info.spare_module_data,
             init_wasm_guest_functions,
             wasm_guest.info.name,
         ));
@@ -359,7 +360,7 @@ fn run_module<T>(
             *module_opt = Some(module);
             return output;
         } else if let Err(cause) = output_res {
-            *module_opt = Some(module.recover(panic_count, cause));
+            *module_opt = Some(module.recover(&mut panic_count, cause));
             panic_count += 1;
             continue;
         }
@@ -390,7 +391,7 @@ pub fn run_wasm_guest(guest_id: usize) {
             drop(wasm_guest_module_lock);
             return;
         } else if let Err(cause) = result {
-            *wasm_guest_module_lock = Some(module.recover(panic_count, cause));
+            *wasm_guest_module_lock = Some(module.recover(&mut panic_count, cause));
             panic_count += 1;
             continue;
         }

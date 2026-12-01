@@ -51,11 +51,11 @@ crate::guest::WasmGuest {{
     info: crate::wasm::WasmModuleInfo {{
         name: \"{}\",
         data: include_bytes!(\"{manifest_dir}/{}\"),
-        spare_module_data: None,
+        spare_module_data: {},
     }},
 }},
             ",
-            wasm_guest.entry_function_name, wasm_guest.path,
+            wasm_guest.entry_function_name, wasm_guest.path, wasm_guest.spare_guest_path,
         )
         .expect("[FATAL][BUILD]: failed to perform a write to the file");
     }
