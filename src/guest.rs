@@ -6,7 +6,7 @@ use crate::{
     allocator::alloc_pages,
     arch::{GuestPageTableFunctions, GuestPageTableInterface, Vcpu, VcpuInterface},
     ipc::{GuestType, SharedBufferInfo},
-    wasm::{WasmModule, WasmModuleInfo},
+    wasm::modules::{WasmModule, WasmModuleInfo},
 };
 use core::{cell::UnsafeCell, sync::atomic::Ordering};
 

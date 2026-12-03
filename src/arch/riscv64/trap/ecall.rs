@@ -69,7 +69,7 @@ fn hypercall(vcpu_ref: &mut Vcpu) {
             }
 
             let reader_guest_id = buffer.reader_guest_id;
-            crate::wasm::run_wasm_guest(reader_guest_id);
+            crate::wasm::guests::run_wasm_guest(reader_guest_id);
         }
         _ => panic!("[CRITICAL][TRAP]: Hypercall function ID ({function_id}) cannot be processed."),
     }

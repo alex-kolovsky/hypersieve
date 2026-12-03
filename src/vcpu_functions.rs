@@ -32,9 +32,10 @@ pub fn run_next_guest(cur_vcpu_ref: &'static mut dyn VcpuInterface) {
         }
 
         // Search for an available guest and claim it for this hart.
-        let local_guest_id: usize =
-            crate::wasm::Modules::claim_assigned_guest(current_guest_id_for_hart, host_hart_id)
-                as usize;
+        let local_guest_id: usize = crate::wasm::modules::Modules::claim_assigned_guest(
+            current_guest_id_for_hart,
+            host_hart_id,
+        ) as usize;
         let vcpu_ptrs = unsafe { &mut *hart.assigned_guest_vcpus.get() };
         next_guest_vcpu = vcpu_ptrs[local_guest_id]
             .take()
@@ -58,7 +59,7 @@ pub fn run_next_guest(cur_vcpu_ref: &'static mut dyn VcpuInterface) {
             .active_hart_count
             .fetch_sub(1, Ordering::Acquire);
 
-        let new_guest = &GUESTS[crate::wasm::Modules::claim_guest(guest_id) as usize];
+        let new_guest = &GUESTS[crate::wasm::modules::Modules::claim_guest(guest_id) as usize];
         next_guest_vcpu = get_global_vcpu_ptr(new_guest);
 
         // Fill the new vcpu with correct values for this hart.

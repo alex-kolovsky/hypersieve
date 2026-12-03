@@ -33,8 +33,8 @@ pub fn run(hart_id: usize) -> ! {
     guest::initialize_guests();
 
     wasm::init_engine();
-    wasm::init_wasm_modules();
-    wasm::init_wasm_guests();
+    wasm::modules::init_wasm_modules();
+    wasm::guests::init_wasm_guests();
 
     // Start all other harts if available.
     HartFunctions::start_harts(hart_id);

@@ -48,7 +48,7 @@ pub static WASM_GUESTS: [crate::guest::WasmGuest; {}] = [
 crate::guest::WasmGuest {{
     shared_buffer_infos: {allowed_buffer_infos},
     module: spin::Mutex::new(None),
-    info: crate::wasm::WasmModuleInfo {{
+    info: crate::wasm::modules::WasmModuleInfo {{
         name: \"{}\",
         data: include_bytes!(\"{manifest_dir}/{}\"),
         spare_module_data: {},

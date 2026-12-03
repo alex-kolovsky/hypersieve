@@ -58,7 +58,7 @@ pub fn generate_module_paths(target_arch: &crate::TargetArch, out_dir: &str) {
                 String::from("None")
             };
         let str = format!(
-            "pub static {}_MODULE_WASM: crate::wasm::WasmModuleInfo = crate::wasm::WasmModuleInfo {{
+            "pub static {}_MODULE_WASM: crate::wasm::modules::WasmModuleInfo = crate::wasm::modules::WasmModuleInfo {{
                 name: \"{module_name}\",
                 data: include_bytes!(\"{absolute_path}\"),
                 spare_module_data: {spare_module_absolute_path_opt},
