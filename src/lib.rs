@@ -26,13 +26,14 @@ use hypersieve_codegen::codegen_out_dir;
 
 pub fn run(hart_id: usize) -> ! {
     arch::uart::global_uart_init();
-    allocator::init_heap();
+
+    wasm::init_engine();
+    allocator::init_main_allocator();
 
     HartFunctions::hart_configure();
 
     guest::initialize_guests();
 
-    wasm::init_engine();
     wasm::modules::init_wasm_modules();
     wasm::guests::init_wasm_guests();
 

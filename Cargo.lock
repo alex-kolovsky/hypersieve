@@ -18,6 +18,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "emballoc"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5f1cdcc6ee777565b5b04209526974a213a8f97879bdb314572265db86e3c63f"
+dependencies = [
+ "spin",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -40,6 +49,7 @@ name = "hypersieve"
 version = "0.1.0"
 dependencies = [
  "buddy_system_allocator",
+ "emballoc",
  "hypersieve-abi",
  "hypersieve-codegen",
  "spin",

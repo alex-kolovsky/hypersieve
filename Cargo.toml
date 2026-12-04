@@ -28,5 +28,6 @@ strip = true
 spin = "0.9.9"
 wasmi = { version = "2.0.0", default-features = false }
 buddy_system_allocator = "0.9.1"
+emballoc = "0.3.0"
 hypersieve-codegen = { path = "hypersieve-codegen" }
 hypersieve-abi = { path = "hypersieve-abi" }
