@@ -8,7 +8,7 @@ use hypersieve_abi::GUEST_INDEXES;
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    unreachable!();
+    core::arch::wasm32::unreachable();
 }
 
 #[unsafe(no_mangle)]

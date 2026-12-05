@@ -294,10 +294,10 @@ impl Modules {
             &mut module_lock,
             |instance: Instance, store: &mut Store<u32>, function_name: &str| {
                 let function = instance
-                    .get_typed_func::<(u32, u32), u32>(&*store, function_name)
+                    .get_typed_func::<(u32, u32), u32>(&store, function_name)
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
-                function.call(&mut *store, (guest_id as u32, hart_id as u32))
+                function.call(store, (guest_id as u32, hart_id as u32))
             },
         );
         drop(module_lock);
