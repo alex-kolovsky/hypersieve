@@ -22,7 +22,7 @@ pub struct HypervisorConfiguration {
 
     pub harts: Vec<Hart>,
 
-    pub total_hart_capacity: usize,
+    pub hart_count: usize,
 
     pub max_supported_harts_per_guest: usize,
     pub max_supported_assigned_harts_per_guest: usize,
@@ -141,7 +141,7 @@ pub fn parse_dts(
     let mut max_allowed_shared_buffer_count_per_guest: usize = 0;
 
     // Total hart capacity allocated across all guest VMs.
-    let mut total_hart_capacity: usize = 0;
+    let hart_count: usize;
 
     let mut target_arch_features: TargetArchFeatures = Default::default();
 
@@ -156,6 +156,12 @@ pub fn parse_dts(
         fdt::Fdt::new(&dtb_data).expect("[FATAL][BUILD]: failed to parse DT file into Fdt struct");
 
     if let Some(hypervisor) = fdt.find_node("/hypervisor-config") {
+        hart_count = hypervisor
+            .property("hart-count")
+            .expect("[FATAL][CONFIG]: no hart-count property in DTS")
+            .as_usize()
+            .expect("[FATAL][CONFIG]: failed to parse hart-count field into usize");
+
         let system_mmio_windows_raw = hypervisor
             .property("mmio-windows")
             .expect("[FATAL][CONFIG]: no mmio-windows property in DTS")
@@ -284,9 +290,6 @@ pub fn parse_dts(
                         aligned_passthrough_mmio_regions.len();
                 }
 
-                // Find the hart capacity sum to create the HARTS static array.
-                total_hart_capacity += hart_capacity;
-
                 let guest_entry = Guest {
                     entry_gpa,
                     hart_capacity,
@@ -339,7 +342,7 @@ pub fn parse_dts(
     }
 
     // Populate Hart structures for the 'harts' vector.
-    for hart_id in 0..total_hart_capacity {
+    for hart_id in 0..hart_count {
         let entry: Hart = Hart {
             hart_id,
             guests: Vec::new(),
@@ -362,7 +365,7 @@ pub fn parse_dts(
         max_aligned_passthrough_mmio_regions_count,
         max_allowed_shared_buffer_count_per_guest,
         harts,
-        total_hart_capacity,
+        hart_count,
         target_arch_features,
         system_mmio_windows,
         shared_buffers,

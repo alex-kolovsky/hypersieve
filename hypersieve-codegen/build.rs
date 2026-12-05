@@ -129,7 +129,7 @@ macro_rules! codegen_out_dir {{
     build_modules::hart::generate_abi_constants::generate_hart_abi_constants(
         &out_dir,
         &hypervisor_configuration.harts,
-        hypervisor_configuration.total_hart_capacity,
+        hypervisor_configuration.hart_count,
     );
 
     if !target_arch.is_wasm32() {

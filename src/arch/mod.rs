@@ -43,6 +43,7 @@ pub trait VcpuInterface {
 pub trait HartInterface {
     fn start_harts(main_hart_id: usize);
     fn hart_configure();
+    fn count_harts() -> usize;
 }
 
 pub trait GuestPageTableInterface {

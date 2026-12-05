@@ -20,6 +20,8 @@
         // Region IDs:   |    buffer ID 1    | |    buffer ID 2    |
         shared-buffers = <0x0 0x4000 0x0 0x1000 0x0 0x5000 0x0 0x3000 0x0 0x9000 0x0 0x1000>;
 
+        hart-count = <4>;
+
         // Configuration for the first guest VM.
         vm0 {
             // Path of the guest binary.

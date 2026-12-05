@@ -37,31 +37,30 @@ pub extern "C" fn hart_entry() {
     );
 }
 
-pub fn number_of_harts() -> usize {
-    let mut id: usize = 0;
-    let mut error_code: usize = 0;
-    loop {
-        unsafe {
-            asm!(
-                "ecall",
-                in("a0") id,
-                in("a7") 0x48534D,
-                in("a6") 0x02,
-                lateout("a0") error_code,
-            );
-        }
+impl HartInterface for HartFunctions {
+    fn count_harts() -> usize {
+        let mut id: usize = 0;
+        let mut error_code: usize = 0;
+        loop {
+            unsafe {
+                asm!(
+                    "ecall",
+                    in("a0") id,
+                    in("a7") 0x48534D,
+                    in("a6") 0x02,
+                    lateout("a0") error_code,
+                    lateout("a1") _,
+                );
+            }
 
-        if error_code != 0 {
-            break;
-        }
+            if error_code != 0 {
+                return id;
+            }
 
-        id += 1;
+            id += 1;
+        }
     }
 
-    id
-}
-
-impl HartInterface for HartFunctions {
     #[inline(always)]
     fn hart_configure() {
         // Set the VS Timer Interrupt Enable (VSTIE) bit in hie to allow timer interrupts in VS mode.
@@ -90,7 +89,7 @@ impl HartInterface for HartFunctions {
 
     #[inline(always)]
     fn start_harts(main_hart_id: usize) {
-        let hart_count = number_of_harts();
+        let hart_count = hypersieve_abi::HART_COUNT;
         let mut error_code: isize = 0;
         let mut value: isize = 0;
         let stack_size = 1024 * 1024;

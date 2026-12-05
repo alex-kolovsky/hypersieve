@@ -37,6 +37,12 @@ pub fn run(hart_id: usize) -> ! {
     wasm::modules::init_wasm_modules();
     wasm::guests::init_wasm_guests();
 
+    assert_eq!(
+        hypersieve_abi::HART_COUNT,
+        HartFunctions::count_harts(),
+        "[FATAL][CONFIG]: The 'hart-count' property in configuration does not match the actual number of harts."
+    );
+
     // Start all other harts if available.
     HartFunctions::start_harts(hart_id);
 

@@ -7,6 +7,6 @@ pub static ENGINE: spin::Once<Engine> = spin::Once::new();
 
 pub fn init_engine() {
     let mut config = Config::default();
-    config.set_max_cached_stacks(hypersieve_abi::TOTAL_HART_CAPACITY + 2);
+    config.set_max_cached_stacks(hypersieve_abi::HART_COUNT + 2);
     ENGINE.call_once(|| Engine::new(&config));
 }
