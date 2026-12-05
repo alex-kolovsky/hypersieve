@@ -18,7 +18,7 @@ pub fn claim_assigned_guest(current_guest_id: usize, hart_id: usize) -> usize {
     let len = guest_ids.len();
 
     // Get the ID of the sequential guest.
-    let next_guest_id = if current_guest_id == len {
+    let next_guest_id = if (current_guest_id + 1) == len {
         0
     } else {
         current_guest_id + 1
@@ -34,8 +34,6 @@ pub fn claim_assigned_guest(current_guest_id: usize, hart_id: usize) -> usize {
                 // Return ID of the guest if it is free; otherwise, continue searching for a free guest.
                 if is_claimed {
                     return local_guest_id;
-                } else {
-                    continue;
                 }
             } else {
                 continue 'outer;

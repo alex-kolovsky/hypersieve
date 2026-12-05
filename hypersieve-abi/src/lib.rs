@@ -16,6 +16,7 @@ pub const GUEST_INDEXES: [usize; GUESTS_COUNT] = {
     guest_indexes
 };
 
+#[derive(Debug)]
 pub struct GuestInfo {
     pub id: usize,
     pub active_hart_count: AtomicUsize,

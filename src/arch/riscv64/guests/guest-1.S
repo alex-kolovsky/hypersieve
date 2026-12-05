@@ -14,12 +14,12 @@ first_hart:
     li t0, 1
     vsetvli t1, t0, e32, m1, ta, ma
 
+    first_hart_loop:
+
     # Load the ASCII character 'V' into the v31 register.
     li t0, 0x10000000
     li t1, 'V'
     vmv.v.x v31, t1
-
-    first_hart_loop:
 
     # Print the 'V' letter from the v31 register via Uart.
     vse8.v v31, (t0)

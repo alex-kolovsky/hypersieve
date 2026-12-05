@@ -17,7 +17,7 @@ pub fn claim_guest(current_guest_id: usize) -> usize {
     let len = guest_ids.len();
 
     // Get the ID of the sequential guest.
-    let next_guest_id = if current_guest_id == len {
+    let next_guest_id = if (current_guest_id + 1) == len {
         0
     } else {
         current_guest_id + 1
