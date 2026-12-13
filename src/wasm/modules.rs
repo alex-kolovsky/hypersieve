@@ -212,22 +212,23 @@ where
         if let Some(ref spare) = self.spare_wasm_module
             && spare.is_switched
         {
-            "spare"
+            " spare"
         } else {
             ""
         }
     }
 }
 
-pub static CLAIM_GUEST_MODULE: spin::Mutex<Option<WasmModule<u32>>> = spin::Mutex::new(None);
-pub static CLAIM_ASSIGNED_GUEST_MODULE: spin::Mutex<Option<WasmModule<u32>>> =
+pub static CLAIM_GUEST_MODULE: spin::Mutex<Option<WasmModule<usize>>> = spin::Mutex::new(None);
+pub static CLAIM_ASSIGNED_GUEST_MODULE: spin::Mutex<Option<WasmModule<usize>>> =
     spin::Mutex::new(None);
+pub static ALLOCATOR_MODULE: spin::Mutex<Option<WasmModule<usize>>> = spin::Mutex::new(None);
 
 pub fn init_wasm_modules() {
     let mut claim_assigned_guest = CLAIM_ASSIGNED_GUEST_MODULE.lock();
     *claim_assigned_guest = Some(WasmModule::new(
         crate::CLAIM_ASSIGNED_GUEST_MODULE_WASM.data,
-        0u32,
+        0usize,
         crate::CLAIM_ASSIGNED_GUEST_MODULE_WASM.spare_module_data,
         init_claim_assigned_guest_module,
         "claim_assigned_guest",
@@ -237,7 +238,7 @@ pub fn init_wasm_modules() {
     let mut claim_guest = CLAIM_GUEST_MODULE.lock();
     *claim_guest = Some(WasmModule::new(
         crate::CLAIM_GUEST_MODULE_WASM.data,
-        0u32,
+        0usize,
         crate::CLAIM_GUEST_MODULE_WASM.spare_module_data,
         init_claim_guest_module,
         "claim_guest",
@@ -245,12 +246,12 @@ pub fn init_wasm_modules() {
     drop(claim_guest);
 }
 
-pub fn init_output_fn(linker: &mut Linker<u32>) {
+pub fn init_output_fn(linker: &mut Linker<usize>) {
     linker
         .func_wrap(
             "env",
             "print",
-            |caller: Caller<'_, u32>, memory_offset: u64, size: u64| {
+            |caller: Caller<'_, usize>, memory_offset: u64, size: u64| {
                 // Get the entire memory of the Wasm guest slice.
                 let memory: &[u8] = caller
                     .get_export("memory")
@@ -271,12 +272,12 @@ pub fn init_output_fn(linker: &mut Linker<u32>) {
         .expect("[FATAL][MODULES]: failed to wrap a function");
 }
 
-pub fn init_claim_guest_module(linker: &mut Linker<u32>) {
+pub fn init_claim_guest_module(linker: &mut Linker<usize>) {
     linker
         .func_wrap(
             "env",
             "claim_vcpu_for_hart_if_available",
-            |_caller: Caller<'_, u32>, guest_id: u32| -> u32 {
+            |_caller: Caller<'_, usize>, guest_id: u32| -> u32 {
                 crate::guest::claim_vcpu_for_hart_if_available(guest_id as usize) as u32
             },
         )
@@ -284,12 +285,12 @@ pub fn init_claim_guest_module(linker: &mut Linker<u32>) {
     init_output_fn(linker);
 }
 
-fn init_claim_assigned_guest_module(linker: &mut Linker<u32>) {
+fn init_claim_assigned_guest_module(linker: &mut Linker<usize>) {
     linker
         .func_wrap(
             "env",
             "claim_assigned_hart_slot_if_available",
-            |_caller: Caller<'_, u32>, guest_id: u32| -> u32 {
+            |_caller: Caller<'_, usize>, guest_id: u32| -> u32 {
                 crate::guest::claim_assigned_hart_slot_if_available(guest_id as usize) as u32
             },
         )
@@ -304,7 +305,7 @@ impl Modules {
         let mut module_lock = CLAIM_GUEST_MODULE.lock();
         let result = run_module::<u32>(
             &mut module_lock,
-            |instance: Instance, store: &mut Store<u32>, function_name: &str| {
+            |instance: Instance, store: &mut Store<usize>, function_name: &str| {
                 let function = instance
                     .get_typed_func::<u32, u32>(&store, function_name)
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
@@ -320,7 +321,7 @@ impl Modules {
         let mut module_lock = CLAIM_ASSIGNED_GUEST_MODULE.lock();
         let result = run_module::<u32>(
             &mut module_lock,
-            |instance: Instance, store: &mut Store<u32>, function_name: &str| {
+            |instance: Instance, store: &mut Store<usize>, function_name: &str| {
                 let function = instance
                     .get_typed_func::<(u32, u32), u32>(&store, function_name)
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
@@ -334,13 +335,13 @@ impl Modules {
 }
 
 fn run_module<T>(
-    module_opt: &mut Option<WasmModule<u32>>,
-    call_function: impl Fn(Instance, &mut Store<u32>, &str) -> Result<T, wasmi::Error>,
+    module_opt: &mut Option<WasmModule<usize>>,
+    call_function: impl Fn(Instance, &mut Store<usize>, &str) -> Result<T, wasmi::Error>,
 ) -> T {
     let mut panic_count = 0;
     // Subsequent loop iterations restore the module if it will panic.
     loop {
-        let mut module: WasmModule<u32> = module_opt
+        let mut module: WasmModule<usize> = module_opt
             .take()
             .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
         let instance = module.instance;
