@@ -302,59 +302,55 @@ pub struct Modules;
 
 impl Modules {
     pub fn claim_guest(guest_id: usize) -> u32 {
-        let mut module_lock = CLAIM_GUEST_MODULE.lock();
-        let result = run_module::<u32>(
-            &mut module_lock,
-            |instance: Instance, store: &mut Store<usize>, function_name: &str| {
+        run_module::<u32>(
+            &CLAIM_GUEST_MODULE,
+            |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<u32, u32>(&store, function_name)
+                    .get_typed_func::<u32, u32>(&store, "claim_guest")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, guest_id as u32)
             },
-        );
-        drop(module_lock);
-        result
+        )
     }
 
     pub fn claim_assigned_guest(guest_id: usize, hart_id: usize) -> u32 {
-        let mut module_lock = CLAIM_ASSIGNED_GUEST_MODULE.lock();
-        let result = run_module::<u32>(
-            &mut module_lock,
-            |instance: Instance, store: &mut Store<usize>, function_name: &str| {
+        run_module::<u32>(
+            &CLAIM_ASSIGNED_GUEST_MODULE,
+            |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<(u32, u32), u32>(&store, function_name)
+                    .get_typed_func::<(u32, u32), u32>(&store, "claim_assigned_guest")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, (guest_id as u32, hart_id as u32))
             },
-        );
-        drop(module_lock);
-        result
+        )
     }
 }
 
-fn run_module<T>(
-    module_opt: &mut Option<WasmModule<usize>>,
-    call_function: impl Fn(Instance, &mut Store<usize>, &str) -> Result<T, wasmi::Error>,
+pub fn run_module<T>(
+    module_mutex: &spin::Mutex<Option<WasmModule<usize>>>,
+    call_function: impl Fn(Instance, &mut Store<usize>) -> Result<T, wasmi::Error>,
 ) -> T {
     let mut panic_count = 0;
+    let mut module_lock = module_mutex.lock();
     // Subsequent loop iterations restore the module if it will panic.
     loop {
-        let mut module: WasmModule<usize> = module_opt
+        let mut module: WasmModule<usize> = module_lock
             .take()
             .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
         let instance = module.instance;
         let store = &mut module.store;
 
-        let output_res = call_function(instance, store, module.name);
+        let output_res = call_function(instance, store);
 
         // Return the guest ID if the module did not panic; Otherwise, restore the module.
         if let Ok(output) = output_res {
-            *module_opt = Some(module);
+            *module_lock = Some(module);
+            drop(module_lock);
             return output;
         } else if let Err(cause) = output_res {
-            *module_opt = Some(module.recover(&mut panic_count, cause));
+            *module_lock = Some(module.recover(&mut panic_count, cause));
             panic_count += 1;
             continue;
         }

@@ -34,35 +34,20 @@ pub fn init_wasm_guest_functions(linker: &mut Linker<usize>) {
 }
 
 pub fn run_wasm_guest(guest_id: usize) {
-    let mut wasm_guest_module_lock = crate::WASM_GUESTS[guest_id].module.lock();
+    let wasm_guest_module_lock = crate::WASM_GUESTS[guest_id].module.lock();
+    let entry = wasm_guest_module_lock.as_ref().unwrap().name;
 
-    let mut panic_count = 0;
-    // Subsequent loop iterations restore the Wasm guest if it will panic.
-    loop {
-        let mut module: WasmModule<usize> = wasm_guest_module_lock
-            .take()
-            .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
+    drop(wasm_guest_module_lock);
+    crate::wasm::modules::run_module::<()>(
+        &crate::WASM_GUESTS[guest_id].module,
+        |instance: wasmi::Instance, store: &mut wasmi::Store<usize>| {
+            let function = instance
+                .get_typed_func::<_, ()>(&store, entry)
+                .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
-        let instance = &mut module.instance;
-        let store = &mut module.store;
-
-        let function = instance
-            .get_typed_func::<_, ()>(&*store, module.name)
-            .expect("[CRITICAL][MODULES]: failed to get a typed function}");
-
-        let result = function.call(&mut *store, ());
-
-        // Exit the loop if the guest did not panic; Otherwise, restore it.
-        if result.is_ok() {
-            *wasm_guest_module_lock = Some(module);
-            drop(wasm_guest_module_lock);
-            return;
-        } else if let Err(cause) = result {
-            *wasm_guest_module_lock = Some(module.recover(&mut panic_count, cause));
-            panic_count += 1;
-            continue;
-        }
-    }
+            function.call(store, ())
+        },
+    );
 }
 
 fn buffer_transfer<const IS_WRITE: bool>(
@@ -93,7 +78,10 @@ fn buffer_transfer<const IS_WRITE: bool>(
         .get()
         .expect("[CRITICAL][GUEST]: tried to write in the uninitialized buffer"))
     .as_ptr()
-    .wrapping_add(buffer_offset as usize);
+    .addr()
+    .checked_add(buffer_offset as usize)
+    .expect("[FATAL][GUEST]: buffer offset and base address sum overflows")
+        as *mut u8;
 
     if buffer_offset + size > buffer_size as u32 {
         panic!("[CRITICAL][GUEST]: wasm guest tried to read the value which overflows the buffer")
