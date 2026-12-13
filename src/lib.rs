@@ -19,7 +19,7 @@ include!(concat!(codegen_out_dir!(), "/guest_specific_routines.rs"));
 include!(concat!(codegen_out_dir!(), "/module_mappings.rs"));
 
 use crate::{
-    arch::{HardwareInterface, HartFunctions, HartInterface, extension_routines},
+    arch::{Cpu, HardwareInterface, HartFunctions, HartInterface, extension_routines},
     guest::Guest,
 };
 use hypersieve_codegen::codegen_out_dir;
@@ -27,6 +27,7 @@ use hypersieve_codegen::codegen_out_dir;
 pub fn run(hart_id: usize) -> ! {
     arch::uart::global_uart_init();
 
+    Cpu::store_hart_id(hart_id);
     wasm::init_engine();
     allocator::init_main_allocator();
 

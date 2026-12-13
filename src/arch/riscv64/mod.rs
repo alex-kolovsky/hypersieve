@@ -36,9 +36,20 @@ pub use trap::process_exception;
 use super::HardwareInterface;
 pub struct Cpu;
 impl HardwareInterface for Cpu {
+    #[inline(always)]
     fn wait_for_interrupt() {
         unsafe {
             core::arch::asm!("wfi");
         }
+    }
+    #[inline(always)]
+    fn store_hart_id(value: usize) {
+        unsafe { core::arch::asm!("mv tp, {}", in(reg) value) };
+    }
+    #[inline(always)]
+    fn read_hart_id() -> usize {
+        let value: usize;
+        unsafe { core::arch::asm!("mv {}, tp", out(reg) value) };
+        value
     }
 }

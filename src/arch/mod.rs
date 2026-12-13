@@ -11,6 +11,8 @@ pub mod uart;
 
 pub trait HardwareInterface {
     fn wait_for_interrupt();
+    fn store_hart_id(value: usize);
+    fn read_hart_id() -> usize;
 }
 
 pub trait VcpuInterface {
