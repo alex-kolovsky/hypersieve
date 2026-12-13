@@ -26,7 +26,7 @@ strip = true
 
 [dependencies]
 spin = "0.9.9"
-wasmi = { version = "2.0.0", default-features = false }
+wasmi = { version = "2.0.6", default-features = false, features=["validate"] }
 buddy_system_allocator = "0.9.1"
 emballoc = "0.3.0"
 hypersieve-codegen = { path = "hypersieve-codegen" }

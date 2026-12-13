@@ -74,12 +74,9 @@ where
         let mut store = Store::new(engine, store_value.clone());
 
         // Create a Module struct from the raw .wasm data.
-        let module = unsafe {
-            Module::new_unchecked(engine, wasm)
-                .expect(
-                    "[FATAL][MODULES]: failed to create wasmi::Module: most likely it is '{name}' fails"
-                )
-        };
+        let module = Module::new(engine, wasm).expect(
+            "[FATAL][MODULES]: failed to create wasmi::Module: most likely it is module fails",
+        );
 
         let mut linker = <Linker<T>>::new(engine);
         initialize_module_functions(&mut linker);
