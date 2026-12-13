@@ -30,6 +30,7 @@ pub fn init_wasm_guest_functions(linker: &mut Linker<usize>) {
     linker
         .func_wrap("env", "buffer_read", buffer_transfer::<false>)
         .expect("[FATAL][MODULES]: failed to wrap a function");
+    crate::wasm::modules::init_output_fn(linker);
 }
 
 pub fn run_wasm_guest(guest_id: usize) {

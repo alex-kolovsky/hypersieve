@@ -10,12 +10,15 @@ unsafe extern "C" {
     );
     safe fn buffer_write(buffer_id: usize, buffer_offset: usize, size: usize, value_addr: usize);
     safe fn print_byte(byte: usize);
+    safe fn print(memory_offset: u64, size: u64);
 }
 
 use core::panic::PanicInfo;
 
 #[panic_handler]
-pub fn panic(_info: &PanicInfo) -> ! {
+pub fn panic(info: &PanicInfo) -> ! {
+    let msg: &str = info.message().as_str().unwrap_or_default();
+    print(msg.as_ptr() as u64, size_of_val(msg) as u64);
     core::arch::wasm32::unreachable();
 }
 
