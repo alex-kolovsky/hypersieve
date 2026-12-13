@@ -1,4 +1,4 @@
-use wasmi::{Caller, Instance, Linker, Module, Store};
+use wasmi::{AsContext, Caller, Instance, Linker, Module, Store};
 
 use crate::wasm::ENGINE;
 
@@ -135,7 +135,7 @@ where
             // At the first panic of the module, simply reset its Store.
             0 => {
                 crate::println!(
-                    "[WARN][MODULES]: {} module '{}' panicked (1/3): {cause}",
+                    "[WARN][MODULES]:{} module '{}' panicked (1/3): {cause}",
                     self.spare_prefix(),
                     self.name
                 );
@@ -146,7 +146,7 @@ where
             // At the second - reset its Instance and Store.
             1 => {
                 crate::println!(
-                    "[WARN][MODULES]: {} module '{}' panicked (2/3): {cause}",
+                    "[WARN][MODULES]:{} module '{}' panicked (2/3): {cause}",
                     self.spare_prefix(),
                     self.name
                 );
@@ -157,6 +157,7 @@ where
             // Replace the current module with the spare one on the third fault.
             2 => {
                 if let Some(spare_wasm_module) = &self.spare_wasm_module {
+                    *panic_count = 0;
                     if spare_wasm_module.is_switched {
                         // If even the spare module faulted, panic.
                         panic!(
@@ -170,7 +171,6 @@ where
                         self.name
                     );
 
-                    *panic_count = 0;
                     self.switch_with_spare_module()
                 } else {
                     // Panic on the third fault if module has no spare module configured.
@@ -245,6 +245,32 @@ pub fn init_wasm_modules() {
     drop(claim_guest);
 }
 
+pub fn init_output_fn(linker: &mut Linker<u32>) {
+    linker
+        .func_wrap(
+            "env",
+            "print",
+            |caller: Caller<'_, u32>, memory_offset: u64, size: u64| {
+                // Get the entire memory of the Wasm guest slice.
+                let memory: &[u8] = caller
+                    .get_export("memory")
+                    .expect("[CRITICAL][GUEST]: failed to export memory from the wasm guest")
+                    .into_memory()
+                    .expect("[CRITICAL][GUEST]: failed to transform Extern struct into Memory")
+                    .data(caller.as_context());
+
+                // Access the required data region of the Wasm guest memory.
+                let data = memory
+                    .get((memory_offset as usize)..(memory_offset as usize + size as usize))
+                    .expect("[CRITICAL][GUEST]: failed to get the data on the wasm guest write");
+                crate::print!("\n[INFO][MODULES]: print function is called: ");
+                data.iter().for_each(|x| crate::print!("{}", *x as char));
+                crate::print!("\n");
+            },
+        )
+        .expect("[FATAL][MODULES]: failed to wrap a function");
+}
+
 pub fn init_claim_guest_module(linker: &mut Linker<u32>) {
     linker
         .func_wrap(
@@ -255,6 +281,7 @@ pub fn init_claim_guest_module(linker: &mut Linker<u32>) {
             },
         )
         .expect("[FATAL][MODULES]: failed to wrap a function");
+    init_output_fn(linker);
 }
 
 fn init_claim_assigned_guest_module(linker: &mut Linker<u32>) {
@@ -267,6 +294,7 @@ fn init_claim_assigned_guest_module(linker: &mut Linker<u32>) {
             },
         )
         .expect("[FATAL][MODULES]: failed to wrap a function");
+    init_output_fn(linker);
 }
 
 pub struct Modules;

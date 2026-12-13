@@ -3,11 +3,14 @@
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {
     safe fn claim_vcpu_for_hart_if_available(guest_id: usize) -> bool;
+    safe fn print(memory_offset: u64, size: u64);
 }
 use hypersieve_abi::GUEST_INDEXES;
 
 #[panic_handler]
-fn panic(_info: &core::panic::PanicInfo) -> ! {
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    let msg: &str = info.message().as_str().unwrap_or_default();
+    print(msg.as_ptr() as u64, size_of_val(msg) as u64);
     core::arch::wasm32::unreachable();
 }
 
