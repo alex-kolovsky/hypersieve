@@ -1,6 +1,9 @@
 use wasmi::{AsContext, Caller, Instance, Linker, Module, Store};
 
-use crate::wasm::ENGINE;
+use crate::{
+    arch::{Cpu, HardwareInterface},
+    wasm::ENGINE,
+};
 
 #[derive(Debug)]
 pub struct WasmModule<T>
@@ -241,6 +244,16 @@ pub fn init_wasm_modules() {
         "claim_guest",
     ));
     drop(claim_guest);
+
+    let mut allocator = ALLOCATOR_MODULE.lock();
+    *allocator = Some(WasmModule::new(
+        crate::ALLOCATOR_MODULE_WASM.data,
+        0usize,
+        crate::ALLOCATOR_MODULE_WASM.spare_module_data,
+        init_output_fn,
+        "allocator",
+    ));
+    drop(allocator);
 }
 
 pub fn init_output_fn(linker: &mut Linker<usize>) {
@@ -322,6 +335,66 @@ impl Modules {
                 function.call(store, (guest_id as u32, hart_id as u32))
             },
         )
+
+        //
+    }
+}
+
+pub struct Allocator;
+impl Allocator {
+    pub fn alloc_init(heap_size: u64) {
+        let result = run_module::<i32>(
+            &ALLOCATOR_MODULE,
+            |instance: Instance, store: &mut Store<usize>| {
+                let function = instance
+                    .get_typed_func::<u64, i32>(&store, "init")
+                    .expect("[CRITICAL][MODULES]: failed to get a typed function");
+
+                function.call(store, heap_size)
+            },
+        );
+
+        if result != 0 {
+            panic!("[FATAL][ALLOCATOR]: failed to initialize allocator: error code {result}");
+        }
+    }
+    pub fn alloc(size: u64, align: u64) -> u64 {
+        run_module::<u64>(
+            &ALLOCATOR_MODULE,
+            |instance: Instance, store: &mut Store<usize>| {
+                let function = instance
+                    .get_typed_func::<(u64, u64), u64>(&store, "alloc")
+                    .expect("[CRITICAL][MODULES]: failed to get a typed function");
+
+                function.call(store, (size, align))
+            },
+        )
+    }
+
+    pub fn dealloc(ptr: u64, size: u64, align: u64) {
+        run_module::<()>(
+            &ALLOCATOR_MODULE,
+            |instance: Instance, store: &mut Store<usize>| {
+                let function = instance
+                    .get_typed_func::<(u64, u64, u64), ()>(&store, "dealloc")
+                    .expect("[CRITICAL][MODULES]: failed to get a typed function");
+
+                function.call(store, (ptr, size, align))
+            },
+        );
+    }
+
+    pub fn realloc(ptr: u64, size: u64, align: u64, new_size: u64) -> u64 {
+        run_module::<u64>(
+            &ALLOCATOR_MODULE,
+            |instance: Instance, store: &mut Store<usize>| {
+                let function = instance
+                    .get_typed_func::<(u64, u64, u64, u64), u64>(&store, "realloc")
+                    .expect("[CRITICAL][MODULES]: failed to get a typed function");
+
+                function.call(store, (ptr, size, align, new_size))
+            },
+        )
     }
 }
 
@@ -329,6 +402,11 @@ pub fn run_module<T>(
     module_mutex: &spin::Mutex<Option<WasmModule<usize>>>,
     call_function: impl Fn(Instance, &mut Store<usize>) -> Result<T, wasmi::Error>,
 ) -> T {
+    let hart_id = Cpu::read_hart_id();
+    let hart = &crate::HARTS[hart_id];
+
+    // Use the Wasm runtime's allocator during runtime execution.
+    hart.switch_to_wasm_runtime_alloc();
     let mut panic_count = 0;
     let mut module_lock = module_mutex.lock();
     // Subsequent loop iterations restore the module if it will panic.
@@ -345,6 +423,9 @@ pub fn run_module<T>(
         if let Ok(output) = output_res {
             *module_lock = Some(module);
             drop(module_lock);
+
+            // Switch back to the hypervisor's allocator at the end of runtime execution.
+            hart.switch_to_hypervisor_alloc();
             return output;
         } else if let Err(cause) = output_res {
             *module_lock = Some(module.recover(&mut panic_count, cause));

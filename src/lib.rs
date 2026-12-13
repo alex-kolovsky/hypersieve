@@ -27,22 +27,22 @@ use hypersieve_codegen::codegen_out_dir;
 pub fn run(hart_id: usize) -> ! {
     arch::uart::global_uart_init();
 
-    Cpu::store_hart_id(hart_id);
-    wasm::init_engine();
-    allocator::init_main_allocator();
-
     HartFunctions::hart_configure();
-
-    guest::initialize_guests();
-
-    wasm::modules::init_wasm_modules();
-    wasm::guests::init_wasm_guests();
+    Cpu::store_hart_id(hart_id);
 
     assert_eq!(
         hypersieve_abi::HART_COUNT,
         HartFunctions::count_harts(),
         "[FATAL][CONFIG]: The 'hart-count' property in configuration does not match the actual number of harts."
     );
+
+    wasm::init_engine();
+
+    wasm::modules::init_wasm_modules();
+
+    wasm::guests::init_wasm_guests();
+    allocator::init_hypervisor_allocator();
+    guest::initialize_guests();
 
     // Start all other harts if available.
     HartFunctions::start_harts(hart_id);

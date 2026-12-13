@@ -76,6 +76,7 @@ impl TargetArch {
             "riscv64" => vec![
                 "claim_guest".to_string(),
                 "claim_assigned_guest".to_string(),
+                "allocator".to_string(),
             ],
             _ => unreachable!(),
         }

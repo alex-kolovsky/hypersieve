@@ -1,4 +1,5 @@
 [mappings]
 
 claim_guest = { path = "modules/claim_guest/target/wasm32-unknown-unknown/release/claim_guest.wasm" }
+allocator = { path = "modules/allocator/target/wasm32-unknown-unknown/release/allocator.wasm" }
 claim_assigned_guest = { path = "modules/claim_assigned_guest/target/wasm32-unknown-unknown/release/claim_assigned_guest.wasm" }

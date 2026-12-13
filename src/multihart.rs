@@ -2,7 +2,7 @@ use crate::{
     GUESTS, MAX_SUPPORTED_ASSIGNED_GUESTS_PER_HART,
     arch::{HartFunctions, HartInterface, VcpuInterface},
 };
-use core::cell::UnsafeCell;
+use core::{cell::UnsafeCell, sync::atomic::AtomicUsize};
 
 #[derive(Debug)]
 pub struct Hart {
@@ -11,6 +11,22 @@ pub struct Hart {
         [Option<&'static mut dyn VcpuInterface>; MAX_SUPPORTED_ASSIGNED_GUESTS_PER_HART],
     >,
     pub guests: &'static [Option<usize>; MAX_SUPPORTED_ASSIGNED_GUESTS_PER_HART],
+    pub allocator_id: AtomicUsize,
+}
+
+impl Hart {
+    pub fn switch_to_hypervisor_alloc(&self) {
+        self.allocator_id.store(
+            crate::allocator::HYPERVISOR_ALLOCATOR_ID,
+            core::sync::atomic::Ordering::Release,
+        );
+    }
+    pub fn switch_to_wasm_runtime_alloc(&self) {
+        self.allocator_id.store(
+            crate::allocator::WASM_RUNTIME_ALLOCATOR_ID,
+            core::sync::atomic::Ordering::Release,
+        );
+    }
 }
 
 // SAFETY: The Hart struct is thread-safe because we never change

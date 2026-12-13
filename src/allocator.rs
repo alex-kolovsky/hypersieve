@@ -1,77 +1,113 @@
-use buddy_system_allocator::LockedHeap;
 use core::{
-    alloc::GlobalAlloc,
-    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
+    alloc::{GlobalAlloc, Layout},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
-// The TwoStageAllocator uses the simple init_allocator until Wasm modules initialization.
+use crate::arch::{Cpu, HardwareInterface};
+
+pub const HYPERVISOR_ALLOCATOR_ID: usize = 0;
+pub const WASM_RUNTIME_ALLOCATOR_ID: usize = 1;
+
+// TwoStageAllocator uses wasm_runtime_allocator for internal runtime operations
+// and hypervisor_allocator for hypervisor operations.
 struct TwoStageAllocator<const N: usize, const O: usize> {
-    init_alloc: emballoc::Allocator<N>,
-    main_alloc: LockedHeap<O>,
-    main_alloc_start: AtomicUsize,
-    main_alloc_end: AtomicUsize,
-    is_switched: AtomicBool,
+    wasm_runtime_alloc: emballoc::Allocator<N>,
+    hypervisor_alloc_start: AtomicUsize,
+    hypervisor_alloc_end: AtomicUsize,
+}
+
+impl<const N: usize, const O: usize> TwoStageAllocator<N, O> {
+    fn address_from_offet(&self, offset: u64) -> usize {
+        self.hypervisor_alloc_start.load(Ordering::Acquire) + (offset as usize)
+    }
+    fn offset_of_address(&self, ptr: usize) -> usize {
+        ptr.checked_sub(self.hypervisor_alloc_start.load(Ordering::Acquire))
+            .expect("[CRITICAL][ALLOCATOR]: base address and offset sum overflows")
+    }
 }
 
 impl<const N: usize, const O: usize> TwoStageAllocator<N, O> {
     const fn new() -> Self {
         Self {
-            init_alloc: emballoc::Allocator::new(),
-            main_alloc: LockedHeap::empty(),
-            is_switched: AtomicBool::new(false),
-            main_alloc_start: AtomicUsize::new(0),
-            main_alloc_end: AtomicUsize::new(0),
+            wasm_runtime_alloc: emballoc::Allocator::new(),
+            hypervisor_alloc_start: AtomicUsize::new(0),
+            hypervisor_alloc_end: AtomicUsize::new(0),
         }
     }
-    pub fn switch_to_main(&self, heap_start_addr: usize, heap_end_addr: usize) {
-        let heap_size: usize = heap_end_addr - heap_start_addr;
-
+    pub fn init_hypervisor_allocator(&self, heap_start_addr: usize, heap_end_addr: usize) {
         // Initialize the main allocator.
-        unsafe {
-            self.main_alloc.lock().init(heap_start_addr, heap_size);
-        }
-        self.main_alloc_start
-            .store(heap_start_addr, Ordering::Release);
-        self.main_alloc_end.store(heap_end_addr, Ordering::Release);
+        crate::wasm::modules::Allocator::alloc_init((heap_end_addr - heap_start_addr) as u64);
 
-        self.is_switched.store(true, Ordering::Release);
+        self.hypervisor_alloc_start
+            .store(heap_start_addr, Ordering::Release);
+        self.hypervisor_alloc_end
+            .store(heap_end_addr, Ordering::Release);
+
+        crate::HARTS
+            .iter()
+            .for_each(|hart| hart.switch_to_hypervisor_alloc());
     }
 }
 
 unsafe impl<const N: usize, const O: usize> GlobalAlloc for TwoStageAllocator<N, O> {
+    // Allocate using the allocator specified by allocator_id.
     unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
-        if self.is_switched.load(Ordering::Acquire) {
-            unsafe { self.main_alloc.alloc(layout) }
+        let hart_id = Cpu::read_hart_id();
+        let hart = &crate::HARTS[hart_id];
+        let allocator_id = hart.allocator_id.load(Ordering::Acquire);
+        if allocator_id == HYPERVISOR_ALLOCATOR_ID {
+            self.address_from_offet(crate::wasm::modules::Allocator::alloc(
+                layout.size() as u64,
+                layout.align() as u64,
+            )) as *mut u8
         } else {
-            unsafe { self.init_alloc.alloc(layout) }
+            unsafe { self.wasm_runtime_alloc.alloc(layout) }
         }
     }
+    // Deallocate using the same allocator that allocated the memory.
     unsafe fn dealloc(&self, ptr: *mut u8, layout: core::alloc::Layout) {
-        if ptr.addr() >= self.main_alloc_start.load(Ordering::Acquire)
-            && ptr.addr() < self.main_alloc_end.load(Ordering::Acquire)
+        if ptr.addr() >= self.hypervisor_alloc_start.load(Ordering::Acquire)
+            && ptr.addr() < self.hypervisor_alloc_end.load(Ordering::Acquire)
         {
-            unsafe {
-                self.main_alloc.dealloc(ptr, layout);
-            }
+            crate::wasm::modules::Allocator::dealloc(
+                self.offset_of_address(ptr as usize) as u64,
+                layout.size() as u64,
+                layout.align() as u64,
+            )
         } else {
-            unsafe {
-                self.init_alloc.dealloc(ptr, layout);
-            }
+            unsafe { self.wasm_runtime_alloc.dealloc(ptr, layout) }
+        }
+    }
+    // Reallocate using the same allocator that allocated the memory.
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        if ptr.addr() >= self.hypervisor_alloc_start.load(Ordering::Acquire)
+            && ptr.addr() < self.hypervisor_alloc_end.load(Ordering::Acquire)
+        {
+            crate::wasm::modules::Allocator::realloc(
+                self.offset_of_address(ptr as usize) as u64,
+                layout.size() as u64,
+                layout.align() as u64,
+                new_size.try_into().expect(
+                    "[CRITICAL][ALLOCATOR]: tried to reallocate region which new size is bigger than 4GiB",
+                ),
+            ) as *mut u8
+        } else {
+            unsafe { self.wasm_runtime_alloc.realloc(ptr, layout, new_size) }
         }
     }
 }
 
-#[global_allocator]
-static GLOBAL_ALLOCATOR: TwoStageAllocator<WASM_SPACE_SIZE, 32> = TwoStageAllocator::new();
+const WASM_ALLOCATOR_HEAP_SIZE: usize = 1024 * 1024 * 15; // 15 MiBs
 
-const WASM_SPACE_SIZE: usize = 1024 * 1024 * 6;
+#[global_allocator]
+static GLOBAL_ALLOCATOR: TwoStageAllocator<WASM_ALLOCATOR_HEAP_SIZE, 32> = TwoStageAllocator::new();
 
 pub fn alloc_pages(len: usize, align_kibs: usize) -> *mut u8 {
     let align = align_kibs * 1024;
     let aligned_len = (len + (align - 1)) & !(align - 1);
     let layout = core::alloc::Layout::from_size_align(aligned_len, align)
         .expect("[FATAL][ALLOCATOR]: invalid layout parameters");
-    unsafe { GLOBAL_ALLOCATOR.main_alloc.alloc_zeroed(layout) }
+    unsafe { GLOBAL_ALLOCATOR.alloc(layout) }
 }
 
 unsafe extern "C" {
@@ -79,9 +115,9 @@ unsafe extern "C" {
     pub static __heap_end: u8;
 }
 
-pub fn init_main_allocator() {
+pub fn init_hypervisor_allocator() {
     let heap_start_addr: usize = (&raw const __heap_start) as usize;
     let heap_end_addr: usize = (&raw const __heap_end) as usize;
 
-    GLOBAL_ALLOCATOR.switch_to_main(heap_start_addr, heap_end_addr);
+    GLOBAL_ALLOCATOR.init_hypervisor_allocator(heap_start_addr, heap_end_addr);
 }

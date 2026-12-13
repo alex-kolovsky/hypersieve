@@ -36,6 +36,7 @@ Hart {{
     is_assigned: {is_hart_assigned},
     assigned_guest_vcpus: core::cell::UnsafeCell::new([const {{None}}; MAX_SUPPORTED_ASSIGNED_GUESTS_PER_HART]),
     guests: &ASSIGNED_GUESTS_BY_HART_ID[{}],
+    allocator_id: core::sync::atomic::AtomicUsize::new(1),
 }},
         ",
         hart.hart_id,

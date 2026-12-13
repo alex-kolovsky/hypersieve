@@ -17,7 +17,7 @@
         // Buffer can be shared only accross two guests with different policies.
         // Elements 0-1: MMIO base address (0x00000000_00000000)
         // Elements 2-3: Size (0x00000000_70000000)
-        // Region IDs:   |    buffer ID 1    | |    buffer ID 2    |
+        // Region IDs:   |    buffer ID 0    | |    buffer ID 1    |
         shared-buffers = <0x0 0x4000 0x0 0x1000 0x0 0x5000 0x0 0x3000 0x0 0x9000 0x0 0x1000>;
 
         hart-count = <4>;
