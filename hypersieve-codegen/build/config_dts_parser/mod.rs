@@ -12,6 +12,7 @@ use crate::build_modules::config_dts_parser::extractor_functions::extract_allowe
 use crate::build_modules::config_dts_parser::extractor_functions::extract_allowed_to_read_shared_buffers;
 use crate::build_modules::config_dts_parser::extractor_functions::extract_allowed_to_write_shared_buffers;
 use crate::build_modules::config_dts_parser::extractor_functions::extract_assigned_harts;
+use crate::build_modules::config_dts_parser::extractor_functions::extract_local_buffers;
 use crate::build_modules::config_dts_parser::mmio_partition::partition_passthrough_mmio_regions;
 use crate::build_modules::hardware_dts_parser::MemoryRegion;
 
@@ -29,6 +30,7 @@ pub struct HypervisorConfiguration {
     pub max_allowed_mmio_peripherals_count: usize,
     pub max_aligned_passthrough_mmio_regions_count: usize,
     pub max_allowed_shared_buffer_count_per_guest: usize,
+    pub max_local_buffer_count: usize,
 
     pub target_arch_features: TargetArchFeatures,
 
@@ -139,6 +141,8 @@ pub fn parse_dts(
     let mut max_allowed_mmio_peripherals_count: usize = 0;
     let mut max_aligned_passthrough_mmio_regions_count: usize = 0;
     let mut max_allowed_shared_buffer_count_per_guest: usize = 0;
+
+    let mut max_local_buffer_count: usize = 0;
 
     // Total hart capacity allocated across all guest VMs.
     let hart_count: usize;
@@ -326,12 +330,18 @@ pub fn parse_dts(
                     },
                 );
 
+                let local_buffer_sizes = extract_local_buffers(guest);
+                if local_buffer_sizes.len() > max_local_buffer_count {
+                    max_local_buffer_count = local_buffer_sizes.len();
+                }
+
                 let wasm_guest_entry = WasmGuest {
                     path,
                     spare_guest_path,
                     entry_function_name,
                     allowed_to_read_shared_buffers,
                     allowed_to_write_shared_buffers,
+                    local_buffer_sizes,
                 };
 
                 wasm_guests.push(wasm_guest_entry);
@@ -364,6 +374,7 @@ pub fn parse_dts(
         max_allowed_mmio_peripherals_count,
         max_aligned_passthrough_mmio_regions_count,
         max_allowed_shared_buffer_count_per_guest,
+        max_local_buffer_count,
         harts,
         hart_count,
         target_arch_features,

@@ -121,3 +121,10 @@ pub fn init_hypervisor_allocator() {
 
     GLOBAL_ALLOCATOR.init_hypervisor_allocator(heap_start_addr, heap_end_addr);
 }
+
+pub fn alloc_from_size_align(size: usize, align: usize) -> *mut u8 {
+    let aligned_len = (size + (align - 1)) & !(align - 1);
+    let layout = core::alloc::Layout::from_size_align(aligned_len, align)
+        .expect("[FATAL][ALLOCATOR]: invalid layout parameters");
+    unsafe { GLOBAL_ALLOCATOR.alloc(layout) }
+}

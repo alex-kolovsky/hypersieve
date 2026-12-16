@@ -183,3 +183,19 @@ pub fn extract_allowed_mmio(
     }
     allowed_mmio
 }
+pub fn extract_local_buffers(guest: FdtNode) -> Vec<u64> {
+    let local_buffers_raw_opt = guest.property("local-buffers");
+
+    if let Some(local_buffers_raw) = local_buffers_raw_opt {
+        let mut local_buffers: Vec<u64> = Vec::new();
+        let (chunks, _remainder) = local_buffers_raw.value.as_chunks::<8>();
+
+        for bytes in chunks {
+            let size: u64 = u64::from_be_bytes(*bytes);
+            local_buffers.push(size);
+        }
+        local_buffers
+    } else {
+        vec![]
+    }
+}

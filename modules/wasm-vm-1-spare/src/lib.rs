@@ -9,6 +9,18 @@ unsafe extern "C" {
         return_value_addr: usize,
     );
     safe fn buffer_write(buffer_id: usize, buffer_offset: usize, size: usize, value_addr: usize);
+    safe fn local_buffer_read(
+        local_buffer_id: usize,
+        buffer_offset: usize,
+        size: usize,
+        return_value_addr: usize,
+    );
+    safe fn local_buffer_write(
+        local_buffer_id: usize,
+        buffer_offset: usize,
+        size: usize,
+        value_addr: usize,
+    );
     safe fn print_byte(byte: usize);
     safe fn print(memory_offset: u64, size: u64);
 }
@@ -27,6 +39,12 @@ pub extern "C" fn entry() {
     let mut a: u8 = 99;
     buffer_read(1, 0x1000, 1, (&raw mut a) as usize);
     print_byte(a as usize);
+
+    let la = b'L';
+    local_buffer_write(0, 0, 1, &raw const la as usize);
+    let mut le: u8 = b'P';
+    local_buffer_read(0, 0, 1, &raw const le as usize);
+    print_byte(le as usize);
 
     // Write 'O' instead of '0' to see when the guest switches to the spare.
     let b = b'O';

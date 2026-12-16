@@ -15,8 +15,10 @@ pub fn generate_wasm_guest_constants(
     writeln!(
         wasm_guest_constants_file,
         "
-pub static WASM_GUESTS: [crate::guest::WasmGuest; {}] = [
+pub const MAX_LOCAL_BUFFER_COUNT: usize = {};
+pub static WASM_GUESTS: [crate::wasm::guests::WasmGuest; {}] = [
         ",
+        hypervisor_configuration.max_local_buffer_count,
         hypervisor_configuration.wasm_guests.len(),
     )
     .expect("[FATAL][BUILD]: failed to perform a write to the file");
@@ -45,7 +47,7 @@ pub static WASM_GUESTS: [crate::guest::WasmGuest; {}] = [
         writeln!(
             wasm_guest_constants_file,
             "
-crate::guest::WasmGuest {{
+crate::wasm::guests::WasmGuest {{
     shared_buffer_infos: {allowed_buffer_infos},
     module: spin::Mutex::new(None),
     info: crate::wasm::modules::WasmModuleInfo {{
@@ -53,9 +55,14 @@ crate::guest::WasmGuest {{
         data: include_bytes!(\"{manifest_dir}/{}\"),
         spare_module_data: {},
     }},
+    local_buffer_sizes: {:#?},
+    local_buffers: spin::Once::new(),
 }},
             ",
-            wasm_guest.entry_function_name, wasm_guest.path, wasm_guest.spare_guest_path,
+            wasm_guest.entry_function_name,
+            wasm_guest.path,
+            wasm_guest.spare_guest_path,
+            wasm_guest.local_buffer_sizes,
         )
         .expect("[FATAL][BUILD]: failed to perform a write to the file");
     }

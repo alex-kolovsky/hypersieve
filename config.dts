@@ -91,6 +91,13 @@
             spare-guest-path = "modules/wasm-vm-1-spare/target/wasm32-unknown-unknown/release/wasm_vm_1_spare.wasm";
             allowed-to-read-shared-buffers = <1>;
             allowed-to-write-shared-buffers = <2>;
+
+            // Sizes of local buffers.
+            // Local buffers are memory areas allocated on the
+            // hypervisor side; therefore, they persist even when
+            // the state of an instance or storage is reset.
+            //               | Size 0 |
+            local-buffers = <0x0 0x1000>;
         };
     };
 };

@@ -6,7 +6,6 @@ use crate::{
     allocator::alloc_pages,
     arch::{GuestPageTableFunctions, GuestPageTableInterface, Vcpu, VcpuInterface},
     ipc::{GuestType, SharedBufferInfo},
-    wasm::modules::{WasmModule, WasmModuleInfo},
 };
 use core::{cell::UnsafeCell, sync::atomic::Ordering};
 
@@ -37,13 +36,6 @@ pub struct Guest {
     pub guest_specific_ret_routine: fn(&mut Vcpu),
     pub guest_specific_switch_routine: fn(&mut Vcpu),
     pub shared_buffer_infos: [Option<SharedBufferInfo>; MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST],
-}
-
-#[derive(Debug)]
-pub struct WasmGuest {
-    pub shared_buffer_infos: [Option<SharedBufferInfo>; MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST],
-    pub module: spin::Mutex<Option<WasmModule<usize>>>,
-    pub info: WasmModuleInfo,
 }
 
 // The Guest struct is thread-safe if we never change Option::None
