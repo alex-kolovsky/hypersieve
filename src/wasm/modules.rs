@@ -397,9 +397,9 @@ pub fn run_module<T>(
     // Use the Wasm runtime's allocator during runtime execution.
     hart.switch_to_wasm_runtime_alloc();
     let mut panic_count = 0;
-    let mut module_lock = module_mutex.lock();
     // Subsequent loop iterations restore the module if it will panic.
     loop {
+        let mut module_lock = module_mutex.lock();
         let mut module: WasmModule<usize> = module_lock
             .take()
             .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
@@ -417,7 +417,12 @@ pub fn run_module<T>(
             hart.switch_to_hypervisor_alloc();
             return output;
         } else if let Err(cause) = output_res {
-            *module_lock = Some(module.recover(&mut panic_count, cause));
+            // Drop module lock to prevent a deadlock if recovery panics.
+            drop(module_lock);
+
+            let module_lock_data = Some(module.recover(&mut panic_count, cause));
+            *module_mutex.lock() = module_lock_data;
+
             panic_count += 1;
             continue;
         }
