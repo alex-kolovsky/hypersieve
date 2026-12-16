@@ -1,5 +1,7 @@
 use std::io::Write;
 
+use wasmtime::Engine;
+
 #[derive(serde::Deserialize, Debug)]
 #[serde(rename_all = "kebab-case")]
 pub struct ModuleInfo {
@@ -22,7 +24,7 @@ pub fn parse() -> ModulesConfig {
     config
 }
 
-pub fn generate_module_paths(target_arch: &crate::TargetArch, out_dir: &str) {
+pub fn generate_module_paths(target_arch: &crate::TargetArch, out_dir: &str, engine: &Engine) {
     let module_mappings_file_path = std::path::Path::new(out_dir).join("module_mappings.rs");
 
     let mut module_mappings_file = std::fs::File::create(module_mappings_file_path)
@@ -41,27 +43,36 @@ pub fn generate_module_paths(target_arch: &crate::TargetArch, out_dir: &str) {
 
     // Generate static variables containing module data.
     for (module_name, module_info) in module_config.mappings {
-        let absolute_path = format!(
-            "{}{}",
-            crate::root_dir_from_out_relative!(),
-            module_info.path.as_str()
-        );
+        let absolute_path = format!("{}{}", crate::root_dir!(), module_info.path.as_str());
 
-        let spare_module_absolute_path_opt =
-            if let Some(relative_path) = module_info.spare_module_path {
-                format!(
-                    "Some(include_bytes!(\"{}{}\"))",
-                    crate::root_dir_from_out_relative!(),
-                    relative_path.as_str(),
-                )
-            } else {
-                String::from("None")
-            };
+        let wasm_module_data = std::fs::read(std::path::Path::new(&absolute_path))
+            .expect("[FATAL][BUILD]: failed to read wasm module data");
+        let cwasm_module_data = engine
+            .precompile_module(&wasm_module_data)
+            .expect("[FATAL][BUILD]: failed to precompile wasm file");
+
+        let cwasm_spare_module_data_str = if let Some(relative_path) = module_info.spare_module_path
+        {
+            let spare_module_absolute_path =
+                format!("{}{}", crate::root_dir!(), relative_path.as_str(),);
+            let wasm_spare_module_data =
+                std::fs::read(std::path::Path::new(&spare_module_absolute_path))
+                    .expect("[FATAL][BUILD]: failed to read wasm module data");
+            format!(
+                "Some({:#?})",
+                engine
+                    .precompile_module(&wasm_spare_module_data)
+                    .expect("[FATAL][BUILD]: failed to precompile spare wasm file")
+            )
+        } else {
+            String::from("None")
+        };
+
         let str = format!(
             "pub static {}_MODULE_WASM: crate::wasm::modules::WasmModuleInfo = crate::wasm::modules::WasmModuleInfo {{
                 name: \"{module_name}\",
-                data: include_bytes!(\"{absolute_path}\"),
-                spare_module_data: {spare_module_absolute_path_opt},
+                data: &{cwasm_module_data:#?},
+                spare_module_data: {cwasm_spare_module_data_str},
             }};",
             module_name.to_uppercase()
         );

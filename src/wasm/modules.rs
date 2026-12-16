@@ -1,4 +1,4 @@
-use wasmi::{AsContext, Caller, Instance, Linker, Module, Store};
+use wasmtime::{AsContext, Caller, Error, Instance, Linker, Module, Store};
 
 use crate::{
     arch::{Cpu, HardwareInterface},
@@ -6,14 +6,13 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub struct WasmModule<T>
+pub struct WasmModule<T: 'static>
 where
     T: Clone,
 {
     pub name: &'static str,
     pub instance: Instance,
     pub store: Store<T>,
-    standard_store_value: T,
     linker: Linker<T>,
     pub module: Module,
     spare_wasm_module: Option<SpareWasmModule<T>>,
@@ -27,13 +26,12 @@ pub struct WasmModuleInfo {
 }
 
 #[derive(Debug)]
-pub struct SpareWasmModule<T>
+pub struct SpareWasmModule<T: 'static>
 where
     T: Clone,
 {
     instance: Instance,
     store: Store<T>,
-    standard_store_value: T,
     linker: Linker<T>,
     module: Module,
     is_switched: bool,
@@ -52,7 +50,6 @@ where
             name,
             instance: self.instance,
             store: self.store,
-            standard_store_value: self.standard_store_value,
             linker: self.linker,
             module: self.module,
             spare_wasm_module: wasm_module,
@@ -77,15 +74,17 @@ where
         let mut store = Store::new(engine, store_value.clone());
 
         // Create a Module struct from the raw .wasm data.
-        let module = Module::new(engine, wasm).expect(
-            "[FATAL][MODULES]: failed to create wasmi::Module: most likely it is module fails",
-        );
+        let module = unsafe {
+            Module::deserialize(engine, wasm).expect(
+                "[FATAL][MODULES]: failed to create wasmi::Module: most likely it is module fails",
+            )
+        };
 
         let mut linker = <Linker<T>>::new(engine);
         initialize_module_functions(&mut linker);
 
         let instance = linker
-            .instantiate_and_start(&mut store, &module)
+            .instantiate(&mut store, &module)
             .expect("[FATAL][MODULES]: failed to create an instance");
 
         let spare_wasm_module = spare_wasm_module_data.map(|data| {
@@ -103,7 +102,6 @@ where
             name,
             instance,
             store,
-            standard_store_value: store_value,
             linker,
             module,
             spare_wasm_module,
@@ -114,7 +112,6 @@ where
         SpareWasmModule {
             instance: self.instance,
             store: self.store,
-            standard_store_value: self.standard_store_value,
             linker: self.linker,
             module: self.module,
             is_switched,
@@ -130,7 +127,7 @@ where
         spare_module.into_wasm_module(Some(switched_module), module_name)
     }
 
-    pub fn recover(mut self, panic_count: &mut usize, cause: wasmi::Error) -> Self {
+    pub fn recover(mut self, panic_count: &mut usize, cause: Error) -> Self {
         match panic_count {
             // At the first panic of the module, reset its Instance and Store.
             0 => {
@@ -189,7 +186,7 @@ where
         let old_instance = &mut self.instance;
         let instance = self
             .linker
-            .instantiate_and_start(&mut store, &self.module)
+            .instantiate(&mut store, &self.module)
             .expect(
                 "[CRITICAL][MODULES]: failed to create an instance, while resetting it on the module panic, module is destroyed"
             );
@@ -250,7 +247,7 @@ pub fn init_output_fn(linker: &mut Linker<usize>) {
         .func_wrap(
             "env",
             "print",
-            |caller: Caller<'_, usize>, memory_offset: u64, size: u64| {
+            |mut caller: Caller<'_, usize>, memory_offset: u64, size: u64| {
                 // Get the entire memory of the Wasm guest slice.
                 let memory: &[u8] = caller
                     .get_export("memory")
@@ -305,7 +302,7 @@ impl Modules {
             &CLAIM_GUEST_MODULE,
             |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<u32, u32>(&store, "claim_guest")
+                    .get_typed_func::<u32, u32>(&mut *store, "claim_guest")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, guest_id as u32)
@@ -318,14 +315,12 @@ impl Modules {
             &CLAIM_ASSIGNED_GUEST_MODULE,
             |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<(u32, u32), u32>(&store, "claim_assigned_guest")
+                    .get_typed_func::<(u32, u32), u32>(&mut *store, "claim_assigned_guest")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, (guest_id as u32, hart_id as u32))
             },
         )
-
-        //
     }
 }
 
@@ -336,7 +331,7 @@ impl Allocator {
             &ALLOCATOR_MODULE,
             |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<u64, i32>(&store, "init")
+                    .get_typed_func::<u64, i32>(&mut *store, "init")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, heap_size)
@@ -352,7 +347,7 @@ impl Allocator {
             &ALLOCATOR_MODULE,
             |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<(u64, u64), u64>(&store, "alloc")
+                    .get_typed_func::<(u64, u64), u64>(&mut *store, "alloc")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, (size, align))
@@ -365,7 +360,7 @@ impl Allocator {
             &ALLOCATOR_MODULE,
             |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<(u64, u64, u64), ()>(&store, "dealloc")
+                    .get_typed_func::<(u64, u64, u64), ()>(&mut *store, "dealloc")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, (ptr, size, align))
@@ -378,7 +373,7 @@ impl Allocator {
             &ALLOCATOR_MODULE,
             |instance: Instance, store: &mut Store<usize>| {
                 let function = instance
-                    .get_typed_func::<(u64, u64, u64, u64), u64>(&store, "realloc")
+                    .get_typed_func::<(u64, u64, u64, u64), u64>(&mut *store, "realloc")
                     .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
                 function.call(store, (ptr, size, align, new_size))
@@ -389,7 +384,7 @@ impl Allocator {
 
 pub fn run_module<T>(
     module_mutex: &spin::Mutex<Option<WasmModule<usize>>>,
-    call_function: impl Fn(Instance, &mut Store<usize>) -> Result<T, wasmi::Error>,
+    call_function: impl Fn(Instance, &mut Store<usize>) -> Result<T, Error>,
 ) -> T {
     let hart_id = Cpu::read_hart_id();
     let hart = &crate::HARTS[hart_id];

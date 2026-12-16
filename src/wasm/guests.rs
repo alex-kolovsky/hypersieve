@@ -1,6 +1,6 @@
 use core::ptr::copy_nonoverlapping;
 
-use wasmi::{AsContextMut, Caller, Linker};
+use wasmtime::{AsContextMut, Caller, Instance, Linker, Store};
 
 use crate::{
     MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST, MAX_LOCAL_BUFFER_COUNT,
@@ -102,9 +102,9 @@ pub fn run_wasm_guest(guest_id: usize) {
     drop(wasm_guest_module_lock);
     crate::wasm::modules::run_module::<()>(
         &crate::WASM_GUESTS[guest_id].module,
-        |instance: wasmi::Instance, store: &mut wasmi::Store<usize>| {
+        |instance: Instance, store: &mut Store<usize>| {
             let function = instance
-                .get_typed_func::<_, ()>(&store, entry)
+                .get_typed_func::<_, ()>(&mut *store, entry)
                 .expect("[CRITICAL][MODULES]: failed to get a typed function");
 
             function.call(store, ())

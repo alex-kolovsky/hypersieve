@@ -43,7 +43,7 @@ struct Guest {
 struct WasmGuest {
     path: String,
     entry_function_name: String,
-    spare_guest_path: String,
+    spare_guest_path: Option<String>,
     allowed_to_read_shared_buffers: Option<Vec<u32>>,
     allowed_to_write_shared_buffers: Option<Vec<u32>>,
     local_buffer_sizes: Vec<u64>,
@@ -80,6 +80,14 @@ impl TargetArch {
                 "allocator".to_string(),
             ],
             _ => unreachable!(),
+        }
+    }
+
+    fn name_for_wasm_runtime(&self) -> String {
+        if self.is_riscv64() {
+            String::from("riscv64gc-unknown-none-elf")
+        } else {
+            unreachable!()
         }
     }
 }
@@ -138,7 +146,21 @@ macro_rules! codegen_out_dir {{
     );
 
     if !target_arch.is_wasm32() {
-        build_modules::modules::generate_module_paths(&target_arch, &out_dir);
+        let mut config = wasmtime::Config::new();
+        config
+            .target(&target_arch.name_for_wasm_runtime())
+            .expect("[FATAL][BUILD]: failed to set target arch to wasm compilator");
+        config.wasm_simd(false);
+        config.wasm_relaxed_simd(false);
+        config.memory_reservation(0);
+        config.memory_guard_size(0);
+        config.memory_reservation_for_growth(0);
+        config.signals_based_traps(false);
+        config.memory_init_cow(false);
+        let engine =
+            wasmtime::Engine::new(&config).expect("[FATAL][BUILD]: failed to create wasm engine");
+
+        build_modules::modules::generate_module_paths(&target_arch, &out_dir, &engine);
 
         build_modules::arch::generate_arch_support(
             &out_dir,
@@ -159,6 +181,7 @@ macro_rules! codegen_out_dir {{
         build_modules::guest::generate_wasm_constants::generate_wasm_guest_constants(
             &out_dir,
             &hypervisor_configuration,
+            &engine,
         );
 
         // Generate hart constants file.

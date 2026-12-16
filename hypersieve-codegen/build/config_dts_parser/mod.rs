@@ -316,19 +316,11 @@ pub fn parse_dts(
                     .to_string();
 
                 // Extract spare guest path if it is set.
-                let spare_guest_path = guest.property("spare-guest-path").map_or(
-                    "None".to_string(),
-                    |x| {
-                        format!("Some(include_bytes!(\"{}{}\"))",
-                            crate::root_dir_from_out_relative!(),
-                            x
-                                .as_str()
-                                .expect(
-                                    "[FATAL][CONFIG]: failed to parse spare-guest-path field into string",
-                            )
-                        )
-                    },
-                );
+                let spare_guest_path = guest.property("spare-guest-path").map(|x| {
+                    x.as_str()
+                        .expect("[FATAL][CONFIG]: failed to parse entry-function field into string")
+                        .to_string()
+                });
 
                 let local_buffer_sizes = extract_local_buffers(guest);
                 if local_buffer_sizes.len() > max_local_buffer_count {

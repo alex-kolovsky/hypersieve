@@ -26,7 +26,7 @@ strip = true
 
 [dependencies]
 spin = "0.9.9"
-wasmi = { version = "2.0.6", default-features = false, features=["validate"] }
+wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "custom-virtual-memory"] }
 emballoc = "0.3.0"
 hypersieve-codegen = { path = "hypersieve-codegen" }
 hypersieve-abi = { path = "hypersieve-abi" }
