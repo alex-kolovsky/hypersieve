@@ -132,21 +132,10 @@ where
 
     pub fn recover(mut self, panic_count: &mut usize, cause: wasmi::Error) -> Self {
         match panic_count {
-            // At the first panic of the module, simply reset its Store.
+            // At the first panic of the module, reset its Instance and Store.
             0 => {
                 crate::println!(
-                    "[WARN][MODULES]:{} module '{}' panicked (1/3): {cause}",
-                    self.spare_prefix(),
-                    self.name
-                );
-
-                self.reset_store();
-                self
-            }
-            // At the second - reset its Instance and Store.
-            1 => {
-                crate::println!(
-                    "[WARN][MODULES]:{} module '{}' panicked (2/3): {cause}",
+                    "[WARN][MODULES]:{} module '{}' panicked (1/2): {cause}",
                     self.spare_prefix(),
                     self.name
                 );
@@ -154,28 +143,28 @@ where
                 self.reset_instance();
                 self
             }
-            // Replace the current module with the spare one on the third fault.
-            2 => {
+            // Replace the current module with the spare one on the second fault.
+            1 => {
                 if let Some(spare_wasm_module) = &self.spare_wasm_module {
                     *panic_count = 0;
                     if spare_wasm_module.is_switched {
-                        // If even the spare module faulted, panic.
+                        // If even the spare module failed, panic.
                         panic!(
-                            "[CRITICAL][MODULES]: spare '{}' reached panic limit (3/3), module is destroyed: {cause}",
+                            "[CRITICAL][MODULES]: spare '{}' reached panic limit (2/2), module is destroyed: {cause}",
                             self.name
                         );
                     }
 
                     crate::println!(
-                        "\n[ERROR][MODULES]: module '{}' panicked (3/3), switching to the spare module: {cause}",
+                        "\n[ERROR][MODULES]: module '{}' panicked (2/2), switching to the spare module: {cause}",
                         self.name
                     );
 
                     self.switch_with_spare_module()
                 } else {
-                    // Panic on the third fault if module has no spare module configured.
+                    // Panic on the second fault if module has no spare module configured.
                     panic!(
-                        "[CRITICAL][MODULES]: '{}' reached panic limit (3/3), no spare module configured, module is destroyed: {cause}",
+                        "[CRITICAL][MODULES]: '{}' reached panic limit (2/2), no spare module configured, module is destroyed: {cause}",
                         self.name
                     );
                 }
@@ -185,11 +174,11 @@ where
     }
     #[inline(always)]
     fn reset_store(self: &mut WasmModule<T>) {
-        let store = &mut self.store;
+        let old_store = &mut self.store;
 
-        // Reset only the Store structure data, not the structure itself, to avoid resetting the entire instance.
-        let old_store: &mut T = store.data_mut();
-        *old_store = self.standard_store_value.clone();
+        // Reset the Store structure while preserving the data.
+        let new_store = Store::new(ENGINE.get().as_ref().unwrap(), old_store.data_mut().clone());
+        *old_store = new_store;
     }
 
     #[inline(always)]
