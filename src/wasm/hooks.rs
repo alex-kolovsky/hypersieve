@@ -17,7 +17,7 @@ pub extern "C" fn wasmtime_tls_set(slot: usize, ptr: *mut u8) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn wasmtime_mmap_new(size: usize, prot_flags: usize, ret: *mut *mut u8) -> i32 {
+pub extern "C" fn wasmtime_mmap_new(size: usize, _prot_flags: usize, ret: *mut *mut u8) -> i32 {
     let layout = if let Ok(layout) = Layout::from_size_align(size, 4096) {
         layout
     } else {
@@ -81,7 +81,6 @@ pub extern "C" fn wasmtime_page_size() -> usize {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn wasmtime_mprotect(base_ptr: *mut u8, size: usize, prot_flags: usize) -> i32 {
-    // TODO: implement wasmtime_mprotect function.
+pub extern "C" fn wasmtime_mprotect(_base_ptr: *mut u8, _size: usize, _prot_flags: usize) -> i32 {
     0
 }

@@ -33,7 +33,7 @@ pub extern "C" fn init(_size: u64) -> i32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn alloc(size: u64, align: u64) -> u64 {
-    let val = unsafe { (&mut *ALLOCATOR.next.get()) };
+    let val = unsafe { &mut *ALLOCATOR.next.get() };
 
     let aligned_next = align_value(*val, align);
     let align_size = align_value(size, align);
@@ -45,11 +45,11 @@ pub extern "C" fn alloc(size: u64, align: u64) -> u64 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn dealloc(ptr: u64, size: u64, align: u64) {}
+pub extern "C" fn dealloc(_ptr: u64, _size: u64, _align: u64) {}
 
 #[unsafe(no_mangle)]
-pub extern "C" fn realloc(ptr: u64, size: u64, align: u64, new_size: u64) -> u64 {
-    alloc(size, align)
+pub extern "C" fn realloc(_ptr: u64, _size: u64, align: u64, new_size: u64) -> u64 {
+    alloc(new_size, align)
 }
 
 fn align_value(n: u64, align: u64) -> u64 {

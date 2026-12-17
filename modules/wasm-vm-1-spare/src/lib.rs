@@ -42,7 +42,7 @@ pub extern "C" fn entry() {
 
     let la = b'L';
     local_buffer_write(0, 0, 1, &raw const la as usize);
-    let mut le: u8 = b'P';
+    let le: u8 = b'P';
     local_buffer_read(0, 0, 1, &raw const le as usize);
     print_byte(le as usize);
 
