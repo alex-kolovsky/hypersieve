@@ -1,9 +1,6 @@
 use wasmtime::{AsContext, Caller, Error, Instance, Linker, Module, Store};
 
-use crate::{
-    arch::{Cpu, HardwareInterface},
-    wasm::ENGINE,
-};
+use crate::wasm::ENGINE;
 
 #[derive(Debug)]
 pub struct WasmModule<T: 'static>
@@ -132,7 +129,7 @@ where
             // At the first panic of the module, reset its Instance and Store.
             0 => {
                 crate::println!(
-                    "[WARN][MODULES]:{} module '{}' panicked (1/2): {cause}",
+                    "[WARN][RECOVERY]:{} module '{}' panicked (1/2): {cause}",
                     self.spare_prefix(),
                     self.name
                 );
@@ -147,13 +144,13 @@ where
                     if spare_wasm_module.is_switched {
                         // If even the spare module failed, panic.
                         panic!(
-                            "[CRITICAL][MODULES]: spare '{}' reached panic limit (2/2), module is destroyed: {cause}",
+                            "[CRITICAL][RECOVERY]: spare '{}' reached panic limit (2/2), module is destroyed: {cause}",
                             self.name
                         );
                     }
 
                     crate::println!(
-                        "\n[ERROR][MODULES]: module '{}' panicked (2/2), switching to the spare module: {cause}",
+                        "\n[ERROR][RECOVERY]: module '{}' panicked (2/2), switching to the spare module: {cause}",
                         self.name
                     );
 
@@ -161,7 +158,7 @@ where
                 } else {
                     // Panic on the second fault if module has no spare module configured.
                     panic!(
-                        "[CRITICAL][MODULES]: '{}' reached panic limit (2/2), no spare module configured, module is destroyed: {cause}",
+                        "[CRITICAL][RECOVERY]: '{}' reached panic limit (2/2), no spare module configured, module is destroyed: {cause}",
                         self.name
                     );
                 }
@@ -386,11 +383,6 @@ pub fn run_module<T>(
     module_mutex: &spin::Mutex<Option<WasmModule<usize>>>,
     call_function: impl Fn(Instance, &mut Store<usize>) -> Result<T, Error>,
 ) -> T {
-    let hart_id = Cpu::read_hart_id();
-    let hart = &crate::HARTS[hart_id];
-
-    // Use the Wasm runtime's allocator during runtime execution.
-    hart.switch_to_wasm_runtime_alloc();
     let mut panic_count = 0;
     // Subsequent loop iterations restore the module if it will panic.
     loop {
@@ -409,7 +401,6 @@ pub fn run_module<T>(
             drop(module_lock);
 
             // Switch back to the hypervisor's allocator at the end of runtime execution.
-            hart.switch_to_hypervisor_alloc();
             return output;
         } else if let Err(cause) = output_res {
             // Drop module lock to prevent a deadlock if recovery panics.
