@@ -1,7 +1,7 @@
 use crate::{
     GUESTS, MAX_SUPPORTED_ASSIGNED_GUESTS_PER_HART,
     arch::{HartFunctions, HartInterface, VcpuInterface},
-    critical,
+    critical, info,
 };
 use core::{cell::UnsafeCell, sync::atomic::AtomicUsize};
 
@@ -66,6 +66,9 @@ pub fn jump_in_guest(hart_id: usize) -> ! {
                         let vcpu_ptr = (*hart.assigned_guest_vcpus.get())[local_guest_id]
                             .take()
                             .expect("[CRITICAL][INIT]: failed to take an assigned vcpu pointer");
+                        info!(
+                            "[MULTIHART]: hart {hart_id} (assigned): initial jump to guest {global_guest_id}"
+                        );
                         vcpu_ptr.very_fisrt_run(hart_id, local_guest_id);
                     }
                 }
@@ -83,6 +86,10 @@ pub fn jump_in_guest(hart_id: usize) -> ! {
                 // Fill the guest ID field with the guest's position in the GUESTS static array.
                 let vcpu_ptr: &mut dyn VcpuInterface =
                     crate::vcpu_functions::get_global_vcpu_ptr(&GUESTS[global_guest_id]);
+
+                info!(
+                    "[MULTIHART]: hart {hart_id} (unassigned): initial jump to guest {global_guest_id}"
+                );
                 vcpu_ptr.very_fisrt_run(hart_id, global_guest_id);
             }
         }

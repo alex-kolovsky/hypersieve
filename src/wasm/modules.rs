@@ -1,6 +1,6 @@
 use wasmtime::{AsContext, Caller, Error, Instance, Linker, Module, Store};
 
-use crate::{critical, wasm::ENGINE};
+use crate::{critical, trace, wasm::ENGINE};
 
 #[derive(Debug)]
 pub struct WasmModule<T: 'static>
@@ -390,6 +390,13 @@ pub fn run_module<T>(
         let mut module: WasmModule<usize> = module_lock
             .take()
             .expect("[CRITICAL][MODULES]: failed to move module from the Mutex lock");
+
+        trace!(
+            "[MODULES]: running wasm module
+module name: {}",
+            module.name
+        );
+
         let instance = module.instance;
         let store = &mut module.store;
 
@@ -397,6 +404,12 @@ pub fn run_module<T>(
 
         // Return the guest ID if the module did not panic; Otherwise, restore the module.
         if let Ok(output) = output_res {
+            trace!(
+                "[MODULES]: wasm module finished execution:
+module name: {}
+panic_count: {panic_count}",
+                module.name
+            );
             *module_lock = Some(module);
             drop(module_lock);
 

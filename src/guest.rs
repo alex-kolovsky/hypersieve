@@ -5,7 +5,9 @@ use crate::{
     MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST, MAX_SUPPORTED_HARTS_PER_GUEST, SHARED_BUFFERS,
     allocator::alloc_pages,
     arch::{GuestPageTableFunctions, GuestPageTableInterface, Vcpu, VcpuInterface},
+    debug,
     ipc::{GuestType, SharedBufferInfo},
+    trace,
 };
 use core::{cell::UnsafeCell, sync::atomic::Ordering};
 
@@ -75,6 +77,11 @@ pub fn claim_vcpu_for_hart_if_available(guest_id: usize) -> bool {
         },
     );
 
+    trace!(
+        "[GUEST]: claimed vcpu for non-assigned hart
+new guest_id: {guest_id}"
+    );
+
     is_free.is_ok()
 }
 
@@ -95,13 +102,20 @@ pub fn claim_assigned_hart_slot_if_available(guest_id: usize) -> bool {
         },
     );
 
+    if is_free.is_ok() {
+        trace!(
+            "[GUEST]: claimed vcpu for assigned hart
+new guest_id: {guest_id}"
+        );
+    }
+
     is_free.is_ok()
 }
 
 pub fn initialize_guests() {
     // Initialize all VCPUs (including those dedicated to assigned harts)
     // and map passthrough MMIO addresses in their page tables.
-    for guest in GUESTS.iter() {
+    for (guest_id, guest) in GUESTS.iter().enumerate() {
         let vcpus: *mut [Option<Vcpu>; MAX_SUPPORTED_HARTS_PER_GUEST] = guest.vcpus.get();
 
         let page_table = allocate_guest_memory(guest.entry_gpa, guest.data);
@@ -121,6 +135,8 @@ pub fn initialize_guests() {
             } else {
                 unreachable!();
             }
+
+            debug!("[GUEST]: initialized VCPU {vcpu_id} of the guest {guest_id}");
         }
 
         *guest.page_table.lock() = page_table;
@@ -141,6 +157,8 @@ pub fn initialize_guests() {
                     (*vcpu_ptrs)[0] = None;
                     (*vcpu_ptrs).rotate_left(1);
                 }
+
+                debug!("[GUEST]: VCPU from the guest {guest_id} is took for the assigned hart");
             } else {
                 break;
             }
@@ -206,5 +224,14 @@ pub fn initialize_guests() {
             }
             drop(writer_page_table);
         }
+        debug!(
+            "[GUEST]: shared buffer was allocated
+base_addr: {:#p}
+buffer_size: {buffer_size}
+allocated page count: {buffer_page_count}
+writer_guest_id: {},
+reader_guest_id: {}",
+            buffer_memory, buffer.writer_guest_id, buffer.reader_guest_id
+        );
     }
 }

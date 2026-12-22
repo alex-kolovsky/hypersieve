@@ -1,4 +1,4 @@
-use crate::{GUESTS, arch::VcpuInterface};
+use crate::{GUESTS, arch::VcpuInterface, trace};
 use core::sync::atomic::Ordering;
 
 pub fn run_next_guest(cur_vcpu_ref: &'static mut dyn VcpuInterface) {
@@ -73,6 +73,12 @@ pub fn run_next_guest(cur_vcpu_ref: &'static mut dyn VcpuInterface) {
             host_sp,
             host_hart_id,
             guest_id_for_hart,
+        );
+        trace!(
+            "[MULTIHART]: hart switched to another guest
+hart ID: {host_hart_id}
+old guest_id_for_hart: {current_guest_id_for_hart}
+new guest_id_for_hart: {guest_id_for_hart}"
         );
         (*next_guest_vcpu).run();
     }

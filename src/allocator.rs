@@ -3,7 +3,10 @@ use core::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use crate::arch::{Cpu, HardwareInterface};
+use crate::{
+    arch::{Cpu, HardwareInterface},
+    trace,
+};
 
 pub const HYPERVISOR_ALLOCATOR_ID: usize = 0;
 pub const WASM_RUNTIME_ALLOCATOR_ID: usize = 1;
@@ -56,12 +59,21 @@ unsafe impl<const N: usize, const O: usize> GlobalAlloc for TwoStageAllocator<N,
         let hart = &crate::HARTS[hart_id];
         let allocator_id = hart.allocator_id.load(Ordering::Acquire);
         if allocator_id == HYPERVISOR_ALLOCATOR_ID {
-            self.address_from_offet(crate::wasm::modules::Allocator::alloc(
+            let ptr = self.address_from_offet(crate::wasm::modules::Allocator::alloc(
                 layout.size() as u64,
                 layout.align() as u64,
-            )) as *mut u8
+            )) as *mut u8;
+            trace!(
+                "[ALLOCATOR]: page was allocated by hypervisor_allocator:
+base_addr: {ptr:#p}
+size: {}",
+                layout.size()
+            );
+            ptr
         } else {
-            unsafe { self.wasm_runtime_alloc.alloc(layout) }
+            let ptr = unsafe { self.wasm_runtime_alloc.alloc(layout) };
+            trace!("[ALLOCATOR]: page was allocated by wasm_runtime_allocator: ({ptr:#p})");
+            ptr
         }
     }
     // Deallocate using the same allocator that allocated the memory.
@@ -73,9 +85,21 @@ unsafe impl<const N: usize, const O: usize> GlobalAlloc for TwoStageAllocator<N,
                 self.offset_of_address(ptr as usize) as u64,
                 layout.size() as u64,
                 layout.align() as u64,
-            )
+            );
+            trace!(
+                "[ALLOCATOR]: deallocated chunk using hypersieve_allocator:
+base_addr: {ptr:#p}
+size: {}",
+                layout.size()
+            );
         } else {
-            unsafe { self.wasm_runtime_alloc.dealloc(ptr, layout) }
+            unsafe { self.wasm_runtime_alloc.dealloc(ptr, layout) };
+            trace!(
+                "[ALLOCATOR]: deallocated chunk using wasm_runtime_allocator:
+base_addr: {ptr:#p}
+size: {}",
+                layout.size()
+            );
         }
     }
     // Reallocate using the same allocator that allocated the memory.
@@ -83,16 +107,34 @@ unsafe impl<const N: usize, const O: usize> GlobalAlloc for TwoStageAllocator<N,
         if ptr.addr() >= self.hypervisor_alloc_start.load(Ordering::Acquire)
             && ptr.addr() < self.hypervisor_alloc_end.load(Ordering::Acquire)
         {
-            crate::wasm::modules::Allocator::realloc(
+            let new_ptr = crate::wasm::modules::Allocator::realloc(
                 self.offset_of_address(ptr as usize) as u64,
                 layout.size() as u64,
                 layout.align() as u64,
                 new_size.try_into().expect(
                     "[CRITICAL][ALLOCATOR]: tried to reallocate region which new size is bigger than 4GiB",
                 ),
-            ) as *mut u8
+            ) as *mut u8;
+            trace!(
+                "[ALLOCATOR]: reallocated chunk using hypervisor_allocator:
+old base_addr: {ptr:#p}
+old size: {}
+new base_addr: {new_ptr:#p}
+new size: {new_size}",
+                layout.size()
+            );
+            new_ptr
         } else {
-            unsafe { self.wasm_runtime_alloc.realloc(ptr, layout, new_size) }
+            let new_ptr = unsafe { self.wasm_runtime_alloc.realloc(ptr, layout, new_size) };
+            trace!(
+                "[ALLOCATOR]: reallocated chunk using wasm_runtime_allocator:
+old base_addr: {ptr:#p}
+old size: {:#x}
+new base_addr: {new_ptr:#p}
+new size: {new_size}",
+                layout.size()
+            );
+            new_ptr
         }
     }
 }

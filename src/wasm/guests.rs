@@ -3,8 +3,9 @@ use core::ptr::copy_nonoverlapping;
 use wasmtime::{AsContextMut, Caller, Instance, Linker, Store};
 
 use crate::{
-    MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST, MAX_LOCAL_BUFFER_COUNT,
+    MAX_ALLOWED_SHARED_BUFFER_COUNT_PER_GUEST, MAX_LOCAL_BUFFER_COUNT, debug,
     ipc::{SharedBufferInfo, SharedBufferPolicy},
+    trace,
     wasm::modules::{WasmModule, WasmModuleInfo},
 };
 
@@ -52,6 +53,11 @@ pub fn init_wasm_guests() {
         }
 
         wasm_guest.local_buffers.call_once(|| local_buffers);
+
+        debug!(
+            "[GUEST]: wasm guest initialized
+wasm_guest_id: {wasm_guest_id}"
+        );
     }
 }
 
@@ -96,6 +102,10 @@ pub fn init_wasm_guest_functions(linker: &mut Linker<usize>) {
 }
 
 pub fn run_wasm_guest(guest_id: usize) {
+    trace!(
+        "[GUEST]: starting wasm guest
+wasm guest_id: {guest_id}"
+    );
     let wasm_guest_module_lock = crate::WASM_GUESTS[guest_id].module.lock();
     let entry = wasm_guest_module_lock.as_ref().unwrap().name;
 
@@ -110,6 +120,11 @@ pub fn run_wasm_guest(guest_id: usize) {
             function.call(store, ())
         },
     );
+
+    trace!(
+        "[GUEST]: wasm guest execution finished
+wasm guest_id: {guest_id}"
+    );
 }
 
 fn buffer_transfer<const BUFFER_TRANSFER_ACTION: bool>(
@@ -121,6 +136,21 @@ fn buffer_transfer<const BUFFER_TRANSFER_ACTION: bool>(
 ) {
     // Extract Wasm guest id from the 'Store' which was filled at the initialization.
     let wasm_guest_id: usize = *caller.data();
+
+    trace!(
+        "[GUEST]: wasm guest is performing buffer transfer
+transfer type: {}
+guest_id: {wasm_guest_id}
+buffer_id: {buffer_id}
+buffer_offset: {buffer_offset:#x}
+size of value: {size}
+return_value_addr: {return_value_addr:#x}",
+        if BUFFER_TRANSFER_ACTION == BUFFER_TRANSWER_WRITE {
+            "write"
+        } else {
+            "read"
+        }
+    );
 
     let wasm_guest = &crate::WASM_GUESTS[wasm_guest_id];
 
