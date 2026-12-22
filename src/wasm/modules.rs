@@ -1,6 +1,6 @@
 use wasmtime::{AsContext, Caller, Error, Instance, Linker, Module, Store};
 
-use crate::wasm::ENGINE;
+use crate::{critical, wasm::ENGINE};
 
 #[derive(Debug)]
 pub struct WasmModule<T: 'static>
@@ -128,8 +128,8 @@ where
         match panic_count {
             // At the first panic of the module, reset its Instance and Store.
             0 => {
-                crate::println!(
-                    "[WARN][RECOVERY]:{} module '{}' panicked (1/2): {cause}",
+                crate::warn!(
+                    "[RECOVERY]:{} module '{}' panicked (1/2): {cause}",
                     self.spare_prefix(),
                     self.name
                 );
@@ -143,22 +143,22 @@ where
                     *panic_count = 0;
                     if spare_wasm_module.is_switched {
                         // If even the spare module failed, panic.
-                        panic!(
-                            "[CRITICAL][RECOVERY]: spare '{}' reached panic limit (2/2), module is destroyed: {cause}",
+                        critical!(
+                            "[RECOVERY]: spare '{}' reached panic limit (2/2), module is destroyed: {cause}",
                             self.name
                         );
                     }
 
-                    crate::println!(
-                        "\n[ERROR][RECOVERY]: module '{}' panicked (2/2), switching to the spare module: {cause}",
+                    crate::error!(
+                        "[RECOVERY]: module '{}' panicked (2/2), switching to the spare module: {cause}",
                         self.name
                     );
 
                     self.switch_with_spare_module()
                 } else {
                     // Panic on the second fault if module has no spare module configured.
-                    panic!(
-                        "[CRITICAL][RECOVERY]: '{}' reached panic limit (2/2), no spare module configured, module is destroyed: {cause}",
+                    critical!(
+                        "[RECOVERY]: '{}' reached panic limit (2/2), no spare module configured, module is destroyed: {cause}",
                         self.name
                     );
                 }
@@ -257,7 +257,7 @@ pub fn init_output_fn(linker: &mut Linker<usize>) {
                 let data = memory
                     .get((memory_offset as usize)..(memory_offset as usize + size as usize))
                     .expect("[CRITICAL][GUEST]: failed to get the data on the wasm guest write");
-                crate::print!("\n[INFO][MODULES]: print function is called: ");
+                crate::info!("[MODULES]: print function is called: ");
                 data.iter().for_each(|x| crate::print!("{}", *x as char));
                 crate::print!("\n");
             },

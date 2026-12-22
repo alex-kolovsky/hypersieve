@@ -173,7 +173,7 @@ impl GuestPageTable {
                 flags | PTE_V | PTE_U,
             );
         } else {
-            crate::println!(
+            crate::warn!(
                 "[WARN][GPT]: tried to map already mapped page, GPA: {guest_paddr}, size: {size}"
             );
         }

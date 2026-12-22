@@ -4,6 +4,7 @@ mod mmio_partition;
 use crate::CONFIG_DTS_PATH;
 use crate::Guest;
 use crate::Hart;
+use crate::MAX_LOG_LEVEL;
 use crate::TargetArch;
 use crate::WasmGuest;
 use crate::build_modules::arch::TargetArchFeatures;
@@ -24,6 +25,8 @@ pub struct HypervisorConfiguration {
     pub harts: Vec<Hart>,
 
     pub hart_count: usize,
+
+    pub log_level: usize,
 
     pub max_supported_harts_per_guest: usize,
     pub max_supported_assigned_harts_per_guest: usize,
@@ -147,6 +150,8 @@ pub fn parse_dts(
     // Total hart capacity allocated across all guest VMs.
     let hart_count: usize;
 
+    let log_level: usize;
+
     let mut target_arch_features: TargetArchFeatures = Default::default();
 
     let system_mmio_windows: Vec<MemoryRegion>;
@@ -165,6 +170,16 @@ pub fn parse_dts(
             .expect("[FATAL][CONFIG]: no hart-count property in DTS")
             .as_usize()
             .expect("[FATAL][CONFIG]: failed to parse hart-count field into usize");
+
+        log_level = hypervisor
+            .property("log-level")
+            .expect("[FATAL][CONFIG]: no log-level property in DTS")
+            .as_usize()
+            .expect("[FATAL][CONFIG]: failed to parse log-level field into usize");
+
+        if log_level > MAX_LOG_LEVEL {
+            panic!("[FATAL][CONFIG]: log level must be a number from 0 to {MAX_LOG_LEVEL}");
+        }
 
         let system_mmio_windows_raw = hypervisor
             .property("mmio-windows")
@@ -369,6 +384,7 @@ pub fn parse_dts(
         max_local_buffer_count,
         harts,
         hart_count,
+        log_level,
         target_arch_features,
         system_mmio_windows,
         shared_buffers,

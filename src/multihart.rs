@@ -1,6 +1,7 @@
 use crate::{
     GUESTS, MAX_SUPPORTED_ASSIGNED_GUESTS_PER_HART,
     arch::{HartFunctions, HartInterface, VcpuInterface},
+    critical,
 };
 use core::{cell::UnsafeCell, sync::atomic::AtomicUsize};
 
@@ -73,7 +74,7 @@ pub fn jump_in_guest(hart_id: usize) -> ! {
             }
         }
     } else {
-        // Run a guest on a non-assigned hart.
+        // Run a guest on a unassigned hart.
         for global_guest_id in 0..hypersieve_abi::GUESTS_COUNT {
             // Check if a guest is free.
             let is_free = crate::guest::claim_vcpu_for_hart_if_available(global_guest_id);
@@ -88,5 +89,5 @@ pub fn jump_in_guest(hart_id: usize) -> ! {
     }
 
     // A hart is excess if there are no free guests for it.
-    panic!("[WARN][INIT]: Couldn't find a job for a hart, hart id: {hart_id}");
+    critical!("[CRITICAL][INIT]: Couldn't find a job for a hart, hart id: {hart_id}");
 }

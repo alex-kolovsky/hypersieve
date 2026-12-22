@@ -20,6 +20,18 @@
         // Region IDs:   |    buffer ID 0    | |    buffer ID 1    |
         shared-buffers = <0x0 0x4000 0x0 0x1000 0x0 0x5000 0x0 0x3000 0x0 0x9000 0x0 0x1000>;
 
+        // Log level determines which information can be printed.
+        // Level 0: Nothing, UART is not configured (NOT RECOMMENDED).
+        // Level 1: CRITICAL, FATAL.
+        // Level 2: CRITICAL, FATAL, ERROR.
+        // Level 3: CRITICAL, FATAL, ERROR, WARN.
+        // Level 4: CRITICAL, FATAL, ERROR, WARN, INFO.
+        // Level 5: CRITICAL, FATAL, ERROR, WARN, INFO, DEBUG.
+        // Level 6: CRITICAL, FATAL, ERROR, WARN, INFO, DEBUG, TRACE.
+        log-level = <4>;
+
+        // Exact number of hardware harts in the system.
+        // Must match the actual hardware count, or the kernel will panic.
         hart-count = <4>;
 
         // Configuration for the first guest VM.

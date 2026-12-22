@@ -7,6 +7,7 @@ use crate::build_modules::{
 mod build_modules;
 
 pub static SUPPORTED_ARCHS: [&str; 2] = ["riscv64", "wasm32"];
+pub const MAX_LOG_LEVEL: usize = 6;
 
 #[macro_export]
 macro_rules! root_dir {
@@ -143,6 +144,7 @@ macro_rules! codegen_out_dir {{
         &out_dir,
         &hypervisor_configuration.harts,
         hypervisor_configuration.hart_count,
+        hypervisor_configuration.log_level,
     );
 
     if !target_arch.is_wasm32() {
